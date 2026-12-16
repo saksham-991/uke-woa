@@ -31,19 +31,15 @@ if (Test-Path $pfx) {
 bcdedit /set testsigning on | Out-Null
 L "testsigning enabled"
 
-# 3. drivers in dependency order (uke-soc-arb is the foundation, qtee before
-#    kbd/ufs auth paths, adsp before its clients, buses before leaf drivers)
+# 3. drivers in dependency order (foundation -> buses -> storage -> leaves)
 $order = @(
     'uke_soc_arb', 'uke_qtee',
     'uke_gpio', 'uke_spmi',
     'uke_qup_i2c', 'uke_qup_spi', 'uke_qup_uart',
     'uke_usb_phy', 'uke_ufs',
-    'uke_adsp',
-    'uke_audio', 'uke_sensors',
-    'uke_backlight', 'uke_touch_hid', 'uke_kbd', 'uke_pen', 'uke_hall', 'uke_ir',
     'uke_bt', 'uke_wpss',
-    'uke_battery', 'uke_pmic_rtc', 'uke_spmi_buttons', 'uke_tsens', 'uke_ppm_pep',
-    'uke_camera'
+    'uke_backlight', 'uke_kbd', 'uke_hall', 'uke_ir',
+    'uke_pmic_rtc', 'uke_spmi_buttons', 'uke_tsens', 'uke_ppm_pep'
 )
 if (-not $SkipDrivers) {
     foreach ($name in $order) {
