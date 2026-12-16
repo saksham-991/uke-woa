@@ -61,6 +61,13 @@ jobs:
           Get-ChildItem "$kits\Include" -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }
           Get-ChildItem "$kits\Lib" -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }
 
+      - name: Checkout this repo (CI helper scripts)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: woa-self
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Set up Python
         uses: actions/setup-python@v6
         with:

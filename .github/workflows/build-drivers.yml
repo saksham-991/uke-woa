@@ -46,6 +46,26 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Checkout this repo (patches)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: woa-self
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Patch uke-ufs write window for the 128 GB unit
+        run: |
+          set -euo pipefail
+          # Upstream hard-codes the 256 GB "sheng" window (32455424..61949946),
+          # which sits 6.66 GiB beyond this tablet's last usable LBA (30709754)
+          # -> UkeUfsWriteWindowValid() always fails -> ReadOnlyMode=1 -> Windows
+          # cannot write to C:. Patch in the window produced by upstream's own
+          # flash_gpt.py split(gib=52). See patches/uke-ufs-128gb-window.patch.
+          cd uke-woa
+          git apply --check "$GITHUB_WORKSPACE/woa-self/patches/uke-ufs-128gb-window.patch"
+          git apply "$GITHUB_WORKSPACE/woa-self/patches/uke-ufs-128gb-window.patch"
+          grep -n "UFS_UKE_WINDOWS_FIRST\|UFS_UKE_WINDOWS_LAST" drivers/uke-ufs/src/uke_ufs_hw.h
+
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
