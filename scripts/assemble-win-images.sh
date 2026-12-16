@@ -113,6 +113,16 @@ if [ -d "$FIRMWARE" ]; then
 fi
 
 sync
+
+# ---- first-boot automation: unattend.xml + staged installer ---------------
+echo "staging first-boot automation"
+mkdir -p "$MNT/Windows/Panther" "$MNT/UkeDrivers/staged"
+cp -f "$ROOT/windows/unattend.xml" "$MNT/Windows/Panther/unattend.xml"
+cp -f "$ROOT/windows/install-woa.ps1" "$MNT/UkeDrivers/install-woa.ps1"
+if [ -n "$DRIVERS" ]; then cp -a "$DRIVERS"/. "$MNT/UkeDrivers/staged/drivers/" 2>/dev/null || { mkdir -p "$MNT/UkeDrivers/staged/drivers"; cp -a "$DRIVERS"/. "$MNT/UkeDrivers/staged/drivers/"; }; fi
+if [ -d "$FIRMWARE" ]; then mkdir -p "$MNT/UkeDrivers/staged/firmware"; cp -a "$FIRMWARE"/. "$MNT/UkeDrivers/staged/firmware/"; fi
+if [ -d "$ROOT/artifacts/gpu" ]; then mkdir -p "$MNT/UkeDrivers/staged/Adreno732"; cp -a "$ROOT/artifacts/gpu"/. "$MNT/UkeDrivers/staged/Adreno732/"; fi
+
 echo "unmounting"
 su -c "umount $MNT"
 trap - EXIT
