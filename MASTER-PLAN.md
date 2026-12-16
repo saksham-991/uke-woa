@@ -11,7 +11,7 @@ Goal: fully bootable Windows 11 ARM64 images for `uke`, built ONLY on GitHub Act
 | Drivers need MSVC + WDK | windows-latest runner; WDK/SDK installed in-job (winget/nuget), pinned versions. |
 | Device firmware (WiFi/BT/binaries) must come from the user's own device | Workflow inputs (`workflow_dispatch`) taking an uploaded archive; never committed, never cached publicly. |
 | Cannot prove on-device boot from here | Verification ladder below + QEMU TCG boot-path check + serial-trace signature matching. The final flash is the user's step (flashing the host tablet from inside the session would kill the session). |
-| UEFI FD is built for real hardware addresses (FD_BASE 0xa7100000) | QEMU smoke test is best-effort: load FD at its base with `-device loader`, single-core TCG, capture serial; pass = reaches DXE/BDS or fails for a *known* missing-hardware reason, not a code exception. |
+| UEFI FD is built for real hardware addresses (FD base = `0xD6500000`, from `Resources/Configs/uke.toml` line 11 - NOT the UniXNU/iPadOS `0xa7100000`) | QEMU smoke test is best-effort: load FD at its base with `-device loader`, single-core TCG, capture serial; pass = reaches DXE/BDS or fails for a *known* missing-hardware reason, not a code exception. |
 | Tablet must not do heavy work | Everything > few seconds runs in Actions; tablet only edits, pushes, reads logs. |
 
 ## Boot-failure symptom decoder (user's report)

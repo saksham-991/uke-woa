@@ -7,11 +7,22 @@ set -u
 fd=${1:?usage: qemu-uefi-smoke.sh SILICIUM_UEFI.fd [seconds]}
 secs=${2:-45}
 [ -f "$fd" ] || { echo "FAIL: $fd not found"; exit 2; }
+# FD load base must match the FD's link base (text_offset in BootShim). Read it
+# from the uke source of truth (Resources/Configs/uke.toml -> base) if available,
+# else fall back to the known uke value 0xD6500000. Do NOT hardcode 0xa7100000
+# (that is the UniXNU/iPadOS base, not uke's).
+toml=${3:-}
+base="0xD6500000"
+if [ -n "$toml" ] && [ -f "$toml" ]; then
+  v=$(grep -iE '^base' "$toml" | grep -oiE '0x[0-9a-f]+' | head -1)
+  [ -n "$v" ] && base="$v"
+fi
+echo "Loading FD at $base"
 out=$(mktemp)
 set +e
 timeout "$secs" qemu-system-aarch64 \
   -M virt -cpu cortex-a72 -smp 1 -m 2048 \
-  -device loader,file="$fd",addr=0xa7100000,force-raw=on \
+  -device loader,file="$fd",addr="$base",force-raw=on \
   -no-reboot -nographic 2>&1 | tee "$out" >/dev/null
 set -e
 echo "---- serial tail ----"
