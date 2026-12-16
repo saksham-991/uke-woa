@@ -77,6 +77,11 @@ def main() -> int:
     lib_src = wdk_c / "Lib" / wdk_ver if wdk_ver else None
     n_inc = merge_tree(inc_src, kits / "Include" / sdk_ver) if inc_src else 0
     n_lib = merge_tree(lib_src, kits / "Lib" / sdk_ver) if lib_src else 0
+    # ARM64 kernel libs (km\arm64\ntoskrnl.lib etc.) live in the arm64 package,
+    # not the x64 one -- merge every wdk package's Lib tree.
+    for pkg_c in sorted(wdk_root.glob("microsoft.windows.wdk.*/c")):
+        for pv in (pkg_c / "Lib").glob("*") if (pkg_c / "Lib").is_dir() else []:
+            n_lib += merge_tree(pv, kits / "Lib" / sdk_ver)
     # WDK ships some binaries (signtool, rc.exe) in its own bin tree
     n_bin = merge_tree(wdk_c / "bin", kits / "bin") if (wdk_c / "bin").is_dir() else 0
     print(f"merged: Include={n_inc} files, Lib={n_lib} files, bin={n_bin} files")

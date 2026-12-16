@@ -63,6 +63,9 @@ jobs:
           # cannot write to C:. Patch in the window produced by upstream's own
           # flash_gpt.py split(gib=52). See patches/uke-ufs-128gb-window.patch.
           cd uke-woa
+          # Windows checkout may have CRLF line endings; normalize the target
+          # file so the (LF) upstream patch applies.
+          sed -i 's/\r$//' drivers/uke-ufs/src/uke_ufs_hw.h
           git apply --check "$GITHUB_WORKSPACE/woa-self/patches/uke-ufs-128gb-window.patch"
           git apply "$GITHUB_WORKSPACE/woa-self/patches/uke-ufs-128gb-window.patch"
           grep -n "UFS_UKE_WINDOWS_FIRST\|UFS_UKE_WINDOWS_LAST" drivers/uke-ufs/src/uke_ufs_hw.h
