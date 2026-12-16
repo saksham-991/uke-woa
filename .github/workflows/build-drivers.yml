@@ -60,26 +60,11 @@ jobs:
           # Upstream hard-codes the 256 GB "sheng" window (32455424..61949946),
           # which sits 6.66 GiB beyond this tablet's last usable LBA (30709754)
           # -> UkeUfsWriteWindowValid() always fails -> ReadOnlyMode=1 -> Windows
-          # cannot write to C:. Patch in the window produced by upstream's own
-          # flash_gpt.py split(gib=52). Exact-match edit (CRLF-proof), the
-          # rationale lives in woa-self/patches/uke-ufs-128gb-window.patch.
-          cd uke-woa
-          python - <<'PY'
-          import sys
-          p = 'drivers/uke-ufs/src/uke_ufs_hw.h'
-          s = open(p, 'rb').read().decode()
-          old_first = '#define UFS_UKE_WINDOWS_FIRST    32455424ull'
-          old_last  = '#define UFS_UKE_WINDOWS_LAST     61949946ull'
-          new_first = '#define UFS_UKE_WINDOWS_FIRST    17078016ull'
-          new_last  = '#define UFS_UKE_WINDOWS_LAST     30709754ull'
-          if new_first in s and new_last in s:
-              print('already patched'); sys.exit(0)
-          assert s.count(old_first) == 1 and s.count(old_last) == 1, 'upstream window lines not found exactly once'
-          s = s.replace(old_first, new_first).replace(old_last, new_last)
-          open(p, 'w', newline='').write(s)
-          print('patched 128 GB write window: 17078016..30709754')
-          PY
-          grep -n "UFS_UKE_WINDOWS_FIRST\|UFS_UKE_WINDOWS_LAST" drivers/uke-ufs/src/uke_ufs_hw.h
+          # cannot write to C:. The window below is from upstream's own
+          # flash_gpt.py split(gib=52) on this device's real GPT. The script
+          # also retargets the host test's CDB literals to the macros; the test
+          # was verified to pass locally with clang (idempotent).
+          python woa-self/scripts/patch_uke_ufs.py uke-woa/drivers/uke-ufs
 
       - name: Set up Python
         uses: actions/setup-python@v6
