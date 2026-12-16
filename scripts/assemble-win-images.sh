@@ -18,6 +18,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WIN_GIB=52
+IMG_GIB=17   # win.img content size; partition is larger, Windows expands C: on first boot (flash.py requires >= 16 GiB)
 INSTALL_WIM=""
 DRIVERS=""
 FIRMWARE="$ROOT/blobs/device-fw"
@@ -34,6 +35,7 @@ while [ $# -gt 0 ]; do
         --uefi-efi) UEFI_EFI="$2"; shift 2;;
         --out) OUT="$2"; shift 2;;
         --win-gib) WIN_GIB="$2"; shift 2;;
+        --img-gib) IMG_GIB="$2"; shift 2;;
         *) echo "unknown arg: $1"; exit 2;;
     esac
 done
@@ -65,8 +67,10 @@ echo "win: $WIN_BYTES bytes | esp: $ESP_BYTES bytes | win partition ${P_WIN_STAR
 # ---- win.img ---------------------------------------------------------------
 WIN_IMG="$ROOT/tmp/win.img"
 rm -f "$WIN_IMG"
-truncate -s "$WIN_BYTES" "$WIN_IMG"
-mkntfs -F -q -L Windows "$WIN_IMG" 2>&1 | tail -1
+# image smaller than the partition: flash.py only requires win.img >= 16 GiB
+# (WIN_IMAGE); Windows auto-expands C: to the full partition on first boot.
+truncate -s $(( IMG_GIB * 1024 * 1024 * 1024 )) "$WIN_IMG"
+mkntfs -F -Q -L Windows "$WIN_IMG" 2>&1 | tail -1
 
 MNT="$ROOT/tmp/winmnt"
 mkdir -p "$MNT"
@@ -75,7 +79,7 @@ set -e
 loop=\$(losetup -f --show '$WIN_IMG')
 echo \"loop=\$loop\"
 export LD_LIBRARY_PATH=/data/data/com.termux/files/usr/lib
-/data/data/com.termux/files/usr/bin/ntfs-3g \"\$loop\" '$MNT'
+/data/data/com.termux/files/usr/bin/ntfs-3g \"\$loop\" '$MNT' -o uid=$(id -u),gid=$(id -g),umask=022
 " 
 trap 'su -c "umount $MNT; losetup -d \$(losetup -j '"$WIN_IMG"' | cut -d: -f1) 2>/dev/null" || true' EXIT
 
@@ -121,7 +125,7 @@ rm -f "$ESP_IMG"
 ESP_SECTORS=$(( ESP_BYTES / 512 ))
 mformat -i "$ESP_IMG" -C -T "$ESP_SECTORS" -F -v ESP ::
 mcopy -i "$ESP_IMG" -s "$UEFI_EFI"/* ::
-mmd -i "$ESP_IMG" ::/EFI/Microsoft/Boot 2>/dev/null || true
+for d in ::/EFI ::/EFI/Microsoft ::/EFI/Microsoft/Boot; do mmd -i "$ESP_IMG" "$d" 2>/dev/null || true; done
 mcopy -i "$ESP_IMG" "$BCD" ::/EFI/Microsoft/Boot/BCD
 echo "esp.img ready: $(du -h "$ESP_IMG" | cut -f1)"
 
