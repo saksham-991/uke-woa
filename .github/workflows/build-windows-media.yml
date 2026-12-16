@@ -95,16 +95,20 @@ jobs:
           Write-Host "ISO: $($iso.FullName) ($($iso.Length) bytes)"
           $out = "$env:RUNNER_TEMP\out"
           New-Item -ItemType Directory -Force -Path $out | Out-Null
-          $mount = "$env:RUNNER_TEMP\mount"
-          New-Item -ItemType Directory -Force -Path $mount | Out-Null
-          Mount-WindowsImage -ImagePath $iso.FullName -Index 1 -Path $mount -ReadOnly
-          Copy-Item "$mount\sources\install.wim" "$out\install.wim" -Force
-          # bootmgfw.efi + friends for the ESP (bcdboot alternative staging)
-          if (Test-Path "$mount\Windows\Boot\EFI") {
-            New-Item -ItemType Directory -Force -Path "$out\boot-efi" | Out-Null
-            Copy-Item "$mount\Windows\Boot\EFI\*" "$out\boot-efi" -Force -Recurse
+          $disk = Mount-DiskImage -ImagePath $iso.FullName -PassThru
+          try {
+            $drive = (($disk | Get-Volume).DriveLetter) + ':'
+            Write-Host "mounted ISO at $drive"
+            $wimSrc = "$drive\sources\install.wim"
+            if (-not (Test-Path $wimSrc)) { throw "install.wim not found at $wimSrc" }
+            Copy-Item $wimSrc "$out\install.wim" -Force
+            # full EFI boot tree for the ESP (bootmgfw.efi + BOOTAA64.EFI + fonts)
+            if (Test-Path "$drive\efi") {
+              Copy-Item "$drive\efi" "$out\boot-efi" -Recurse -Force
+            } else { throw "no \efi directory on the ISO" }
+          } finally {
+            Dismount-DiskImage -ImagePath $iso.FullName | Out-Null
           }
-          Dismount-WindowsImage -Path $mount -Discard
           $wim = Get-Item "$out\install.wim"
           Write-Host "install.wim: $($wim.Length) bytes"
           # Artifact files >~1 GB are slow/fragile; split into 1.6 GiB parts.

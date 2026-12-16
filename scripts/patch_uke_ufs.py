@@ -54,12 +54,14 @@ def main() -> int:
              *   ok=FIRST len1 | edge=LAST len1 | end=LAST+1 len1 |
              *   cross=LAST len2 | pre=FIRST-1 len2 */
             {
-                uint32_t vals[5] = { (uint32_t)s, (uint32_t)e, (uint32_t)e + 1u,
-                                     (uint32_t)e, (uint32_t)s - 1u };
+                /* volatile: keeps MSVC /W4 from C4310 (cast truncates constant) */
+                volatile uint64_t vs = s, ve = e;
+                uint32_t vals[5] = { (uint32_t)vs, (uint32_t)ve, (uint32_t)(ve + 1u),
+                                     (uint32_t)ve, (uint32_t)(vs - 1u) };
                 uint8_t* cds[5] = { w10_ok, w10_edge, w10_end, w10_cross, w10_pre };
                 for (int i = 0; i < 5; ++i) {
-                    cds[i][2] = (uint8_t)(vals[i] >> 24); cds[i][3] = (uint8_t)(vals[i] >> 16);
-                    cds[i][4] = (uint8_t)(vals[i] >> 8);  cds[i][5] = (uint8_t)vals[i];
+                    cds[i][2] = (uint8_t)((vals[i] >> 24) & 0xFFu); cds[i][3] = (uint8_t)((vals[i] >> 16) & 0xFFu);
+                    cds[i][4] = (uint8_t)((vals[i] >> 8) & 0xFFu);  cds[i][5] = (uint8_t)(vals[i] & 0xFFu);
                 }
             }
 """
@@ -68,9 +70,10 @@ def main() -> int:
     # dump-chunk scenario: w10 must start at FIRST.
     anchor2 = "            uint8_t w10[] = {0x2Au, 0x18u, 0x01u, 0xEFu, 0x3Bu, 0x00u, 3u, 0u, 16u, 0u};\n"
     block2 = anchor2 + (
-        "            w10[2] = (uint8_t)(UFS_UKE_WINDOWS_FIRST >> 24); w10[3] = (uint8_t)(UFS_UKE_WINDOWS_FIRST >> 16);\n"
-        "            w10[4] = (uint8_t)(UFS_UKE_WINDOWS_FIRST >> 8);  w10[5] = (uint8_t)UFS_UKE_WINDOWS_FIRST;\n")
-    edit(test, anchor2, block2, applied_marker="w10[2] = (uint8_t)(UFS_UKE_WINDOWS_FIRST")
+        "            { volatile uint64_t ws = UFS_UKE_WINDOWS_FIRST;\n"
+        "              w10[2] = (uint8_t)((ws >> 24) & 0xFFu); w10[3] = (uint8_t)((ws >> 16) & 0xFFu);\n"
+        "              w10[4] = (uint8_t)((ws >> 8) & 0xFFu);  w10[5] = (uint8_t)(ws & 0xFFu); }\n")
+    edit(test, anchor2, block2, applied_marker="volatile uint64_t ws = UFS_UKE_WINDOWS_FIRST")
 
     # 8. UNMAP descriptor scenario: derive descriptor LBAs from the macros.
     anchor3 = """        uint8_t unmapBackupGpt[24] = {
@@ -81,11 +84,12 @@ def main() -> int:
         };
 """
     block3 = anchor3 + (
-        "        unmapOk[12] = (uint8_t)(winStart >> 24); unmapOk[13] = (uint8_t)(winStart >> 16);\n"
-        "        unmapOk[14] = (uint8_t)(winStart >> 8);  unmapOk[15] = (uint8_t)winStart;\n"
-        "        unmapBackupGpt[12] = (uint8_t)(winEnd >> 24); unmapBackupGpt[13] = (uint8_t)(winEnd >> 16);\n"
-        "        unmapBackupGpt[14] = (uint8_t)(winEnd >> 8);  unmapBackupGpt[15] = (uint8_t)winEnd;\n")
-    edit(test, anchor3, block3, applied_marker="unmapOk[12] = (uint8_t)(winStart")
+        "        { volatile uint64_t ws = winStart, we = winEnd;\n"
+        "          unmapOk[12] = (uint8_t)((ws >> 24) & 0xFFu); unmapOk[13] = (uint8_t)((ws >> 16) & 0xFFu);\n"
+        "          unmapOk[14] = (uint8_t)((ws >> 8) & 0xFFu);  unmapOk[15] = (uint8_t)(ws & 0xFFu);\n"
+        "          unmapBackupGpt[12] = (uint8_t)((we >> 24) & 0xFFu); unmapBackupGpt[13] = (uint8_t)((we >> 16) & 0xFFu);\n"
+        "          unmapBackupGpt[14] = (uint8_t)((we >> 8) & 0xFFu);  unmapBackupGpt[15] = (uint8_t)(we & 0xFFu); }\n")
+    edit(test, anchor3, block3, applied_marker="volatile uint64_t ws = winStart, we = winEnd")
 
     # The INF defaults ReadOnlyMode=1 and a zero write window. Inf2Cat runs
     # AFTER this patch in CI, so the catalog covers the patched INF.
