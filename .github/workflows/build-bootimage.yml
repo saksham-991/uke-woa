@@ -146,7 +146,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential mono-devel lld uuid-dev nasm gcc-aarch64-linux-gnu \
             python3-git python3-pip gettext locales gnupg ca-certificates \
-            clang llvm curl git
+            clang llvm curl git acpica-tools
           clang --version
           # Mirrors setup_env.sh, but without CI_BUILD=true (no apt full-upgrade).
           python3 -m pip install -r uefi/pip-requirements.txt \
@@ -172,6 +172,24 @@ jobs:
             echo "system nasm on PATH:"; nasm -v | head -1
           else
             echo "::error::nasm not found on PATH after neutralizing mu_nasm ext_dep"; exit 1
+          fi
+
+      - name: Apply uke submodule patches + compile ACPI tables (README step 1)
+        run: |
+          set -euo pipefail
+          # MuxYang's documented build outline: apply_uke_patches.sh MUST run
+          # before build_uefi.py. It (1) applies Common/Mu + Mu_Basecore uke
+          # patches, (2) stages UkeUfsSnapshot into MsBootPolicy, (3) compiles
+          # ukePkg ASL -> .aml via iasl (UkeSsdtEmpty/UkeUfs/UkeUsb/
+          # UkeSensorHubRev57/UkePeripherals/UkeCpuCppc_amu), (4) generates the
+          # SM7675 PPTT.aml. Without this the FD build fails with
+          # "ukePkg/Acpi/UkeSsdtEmpty.aml is not found".
+          iasl -v | head -1
+          bash uefi/Resources/UkePatches/apply_uke_patches.sh 2>&1 | tee "$RUNNER_TEMP/uke-patches.log"
+          n_aml=$(find uefi/Platforms/Xiaomi/ukePkg/Acpi -name '*.aml' | wc -l)
+          echo "compiled ACPI tables: $n_aml .aml files"
+          if [ "$n_aml" -lt 7 ]; then
+            echo "::error::expected >=7 .aml tables in ukePkg/Acpi, got $n_aml"; exit 1
           fi
 
       - name: Build UEFI FD
