@@ -197,11 +197,23 @@ jobs:
           CLANGPDB_AARCH64_PREFIX: aarch64-linux-gnu-
           UEFI_MODE: ${{ inputs.uefi_mode }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           cd uefi
-          # build_uefi.py does not propagate failure of its final boot-image step
-          # (Resources/DTBs/uke.dtb is device-owned); the FD is gated below instead.
+          # build_uefi.py compiles the FD (Success + Image Validation) but then
+          # tries to pack the Android boot image, which needs
+          # Resources/DTBs/uke.dtb -- device-owned, intentionally absent (the
+          # device DTB must come from the user's own tablet and is packed
+          # on-device, never shipped through CI). Its nonzero exit there is
+          # EXPECTED; the FD artifact itself is gated in the next step.
           python3 build_uefi.py -d uke -r "$UEFI_MODE" 2>&1 | tee "$RUNNER_TEMP/uefi-build.log"
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            if grep -q "The Device DTB is Missing" "$RUNNER_TEMP/uefi-build.log"; then
+              echo "::warning::build_uefi.py exited $rc on the device-DTB packing step (expected). FD validated next."
+            else
+              echo "::error::build_uefi.py exited $rc for an unexpected reason"; exit "$rc"
+            fi
+          fi
 
       - name: Collect FD, BootShim and provenance
         env:
