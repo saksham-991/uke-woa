@@ -1,0 +1,4 @@
+repos/
+out/
+logs/
+*.log
