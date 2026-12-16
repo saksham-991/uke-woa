@@ -19,6 +19,7 @@ stdlib only. Deterministic output. Exit codes:
 """
 import argparse
 import gzip
+import lzma
 import struct
 import sys
 import zlib
@@ -172,7 +173,14 @@ def walk_fv(buf, base, depth=0):
                         raise ParseError("gzip GUIDed section at 0x%x failed: %s" % (so, e))
                     yield from walk_section_stream(inner, fguid, depth)
                 elif sg == LZMA_GUID:
-                    raise ParseError("LZMA GUIDed section at 0x%x unsupported by stdlib" % so)
+                    # EDK2 LzmaCustomDecompressLib: payload at DataOffset is an
+                    # LZMA_ALONE stream (props + dict + usize header) -- stdlib decodes it.
+                    try:
+                        d = lzma.LZMADecompressor(format=lzma.FORMAT_ALONE)
+                        inner = d.decompress(buf[so + doff:so + ssz])
+                    except (lzma.LZMAError, ValueError) as e:
+                        raise ParseError("LZMA GUIDed section at 0x%x failed: %s" % (so, e))
+                    yield from walk_section_stream(inner, fguid, depth)
                 else:
                     raise ParseError("unknown GUIDed section GUID %s at 0x%x" % (guid_str(sg), so))
             elif styp == SEC_COMPRESSION:
@@ -331,7 +339,7 @@ def main():
         for ref in refs:
             rel = ref[len(prefix):] if ref.startswith(prefix) else ref
             dest = out / rel
-            if "/QcomPkg/" in rel and rel.endswith(".inf"):
+            if rel.startswith("QcomPkg/") and rel.endswith(".inf"):
                 base = rel.rsplit("/", 1)[1][:-4]
                 ui = resolve_ui(base, by_ui)
                 if ui is None:
