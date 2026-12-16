@@ -179,6 +179,10 @@ jobs:
   pack-bootimg:
     name: Pack Android boot v4 image
     needs: uefi-fd
+    # FD-only mode: packing is skipped unless a DTB source is supplied, so the
+    # heavy UEFI build can run and produce the FD artifact without exposing the
+    # device DTB to CI. Packing + verification then happen on-device (lightweight).
+    if: inputs.dtb_url != '' || inputs.dtb_run_id != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -372,7 +376,13 @@ jobs:
             echo "| pack-bootimg | $PACK_RESULT |"
             echo "| verify-bootimg | $VERIFY_RESULT |"
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$UEFI_RESULT" != "success" ] || [ "$PACK_RESULT" != "success" ] || [ "$VERIFY_RESULT" != "success" ]; then
+          # FD-only mode: pack/verify are "skipped" when no DTB is supplied.
+          # Fail only on an actual failure, not on an intentional skip.
+          fail=0
+          [ "$UEFI_RESULT" != "success" ] && fail=1
+          { [ "$PACK_RESULT" != "success" ] && [ "$PACK_RESULT" != "skipped" ]; } && fail=1
+          { [ "$VERIFY_RESULT" != "success" ] && [ "$VERIFY_RESULT" != "skipped" ]; } && fail=1
+          if [ "$fail" -eq 1 ]; then
             echo "::error title=Pipeline failed::uefi-fd=$UEFI_RESULT pack-bootimg=$PACK_RESULT verify-bootimg=$VERIFY_RESULT"
             exit 1
           fi
