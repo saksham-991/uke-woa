@@ -1,5 +1,12 @@
 # .github/workflows/build-drivers.yml
-# Builds the complete WOA driver package for SM7675 (uke) on a hosted Windows runner.
+# Builds the complete WOA driver package for uke (Xiaomi Pad 7, SM7675) from
+# MuxYang's device-verified source tree, on a hosted Windows runner.
+#
+# REVISION 2026-12-17: replaces the hand-rolled MSVC/WDK discovery (which kept
+# failing to locate the ARM64 toolset) with a mirror of upstream's Phase 0 gate
+# (MuxYang/uke-woa-repository .github/workflows/ci-baseline.yml, ARM64 job
+# green on windows-latest): pinned WDK NuGet 10.0.26100.6584 (SHA-256
+# verified) + tools/uke_build.py --build-all. MSVC is auto-located via vswhere.
 # Heavy builds never run on the tablet.
 name: Build WOA driver package
 
@@ -9,24 +16,12 @@ on:
     paths:
       - ".github/workflows/build-drivers.yml"
       - "scripts/**"
-  pull_request:
-    paths:
-      - ".github/workflows/build-drivers.yml"
-      - "scripts/**"
   workflow_dispatch:
     inputs:
-      msvc_version:
-        description: "MSVC toolset to select (e.g. 14.44.35207). Empty = newest installed."
+      uke_repo_ref:
+        description: "Commit SHA of MuxYang/uke-woa-repository to build"
         type: string
-        default: ""
-      firmware_artifact_name:
-        description: "Optional artifact with device firmware blobs to bundle (never committed)."
-        type: string
-        default: ""
-      firmware_run_id:
-        description: "Run ID that produced firmware_artifact_name (required with it)."
-        type: string
-        default: ""
+        default: "cb99120712972bd9bf387f4e9e4ce29d3ceb105d"
 
 concurrency:
   group: drivers-${{ github.workflow }}-${{ github.ref }}
@@ -34,292 +29,89 @@ concurrency:
 
 permissions:
   contents: read
-  actions: read        # downloading the optional firmware artifact
-
-env:
-  WDK_PIN: "10.0.26100.6584"   # keep in sync with tools/uke_build.py PINNED_WDK_VERSION
-  MSVC_PIN: ${{ inputs.msvc_version }}
-  PYTHONUNBUFFERED: "1"
 
 jobs:
-  driver-package:
-    name: Windows ARM64 driver package
+  build-drivers:
+    name: ARM64 WDK driver build (MuxYang source)
     runs-on: windows-latest
     timeout-minutes: 120
 
     steps:
-      - name: Enable long paths
-        shell: pwsh
-        run: git config --global core.longpaths true
-
-      - name: Checkout uke-woa-repository (pinned)
+      - name: Checkout MuxYang/uke-woa-repository (pinned)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: MuxYang/uke-woa-repository
-          ref: cb99120712972bd9bf387f4e9e4ce29d3ceb105d
-          path: uke-woa-repository
+          ref: ${{ inputs.uke_repo_ref || 'cb99120712972bd9bf387f4e9e4ce29d3ceb105d' }}
+          path: uke-woa
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Fetch optional firmware blobs (never committed)
-        # inputs.* is only meaningful for workflow_dispatch; guard the event.
-        if: "github.event_name == 'workflow_dispatch' && inputs.firmware_artifact_name != ''"
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FW_ARTIFACT: ${{ inputs.firmware_artifact_name }}
-          FW_RUN_ID: ${{ inputs.firmware_run_id }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          if (-not $env:FW_RUN_ID) { throw "firmware_run_id is required when firmware_artifact_name is set" }
-          $dst = Join-Path $env:RUNNER_TEMP 'firmware-in'
-          New-Item -ItemType Directory -Force -Path $dst | Out-Null
-          gh run download $env:FW_RUN_ID --repo $env:GITHUB_REPOSITORY -n $env:FW_ARTIFACT -D $dst
-          $files = Get-ChildItem $dst -Recurse -File
-          if (-not $files) { throw "Firmware artifact '$env:FW_ARTIFACT' is empty" }
-          $files | ForEach-Object {
-            "{0}  {1}" -f (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower(),
-              [IO.Path]::GetRelativePath($dst, $_.FullName).Replace('\','/')
-          } | Set-Content -Encoding ascii (Join-Path $dst 'SHA256SUMS.txt')
-          Write-Host "Staged $($files.Count) firmware file(s) (artifact only, never committed)."
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - name: Set up Python
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
-      - name: Install optional Python build requirements
-        shell: pwsh
-        run: |
-          $req = Join-Path $env:GITHUB_WORKSPACE 'uke-woa-repository\tools\requirements-build.txt'
-          if (Test-Path $req) {
-            python -m pip install --disable-pip-version-check -r $req
-          } else {
-            Write-Host 'No third-party Python requirements: driver tooling is stdlib-only.'
-          }
-
-      - name: Locate MSVC ARM64 toolset (select/pin, install if absent)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-
-          function Find-Arm64Cl {
-            $roots = @("${env:ProgramFiles}\Microsoft Visual Studio", "${env:ProgramFiles(x86)}\Microsoft Visual Studio")
-            $found = @()
-            foreach ($root in $roots) {
-              if (-not (Test-Path $root)) { continue }
-              # VS layout: <root>\<year>\<edition>\VC\Tools\MSVC\<ver>\bin\Hostx64\arm64\cl.exe
-              # The edition level (Enterprise/Professional/Community/BuildTools) was missing
-              # from the original glob, so installed ARM64 toolsets were never found.
-              # Enumerate MSVC toolset dirs across both layouts, then test the arm64 cl.exe.
-              $msvcDirs = @(
-                Get-ChildItem -Path "$root\*\*\VC\Tools\MSVC" -Directory -ErrorAction SilentlyContinue
-                Get-ChildItem -Path "$root\*\VC\Tools\MSVC"    -Directory -ErrorAction SilentlyContinue
-              )
-              foreach ($msvc in $msvcDirs) {
-                $exe = Join-Path $msvc.FullName "bin\Hostx64\arm64\cl.exe"
-                if (Test-Path $exe) { $found += Get-Item $exe }
-              }
-            }
-            return @($found | Sort-Object FullName -Descending -Unique)
-          }
-
-          $candidates = Find-Arm64Cl
-          if ($env:MSVC_PIN) {
-            $candidates = @($candidates | Where-Object { $_.FullName -match "\\$([regex]::Escape($env:MSVC_PIN))\\" })
-          }
-          $cl = $candidates | Select-Object -First 1
-
-          if (-not $cl) {
-            Write-Host 'ARM64 MSVC tools missing from image; adding VS component...'
-            $vswhere  = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-            $vsInstaller = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe"
-            $vsPath = & $vswhere -latest -products * -property installationPath | Select-Object -First 1
-            $p = Start-Process -FilePath $vsInstaller -ArgumentList @(
-              'modify', '--installPath', "`"$vsPath`"", '--quiet', '--norestart', '--nocache',
-              '--add', 'Microsoft.VisualStudio.Component.VC.Tools.ARM64'
-            ) -Wait -PassThru -NoNewWindow
-            if ($p.ExitCode -notin 0, 3010) { throw "vs_installer failed with $($p.ExitCode)" }
-            $cl = Find-Arm64Cl | Select-Object -First 1
-          }
-          if (-not $cl) {
-            Write-Host '::group::Diagnostics: Visual Studio layout'
-            foreach ($root in @("${env:ProgramFiles}\Microsoft Visual Studio", "${env:ProgramFiles(x86)}\Microsoft Visual Studio")) {
-              if (Test-Path $root) {
-                Write-Host "ROOT: $root"
-                Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue | ForEach-Object {
-                  Write-Host "  $($_.Name)"
-                  Get-ChildItem -Path $_.FullName -Directory -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    $($_.Name)" }
-                }
-              }
-            }
-            Write-Host '::endgroup::'
-            throw "::error::ARM64 MSVC cross compiler not found; install 'Microsoft.VisualStudio.Component.VC.Tools.ARM64'"
-          }
-          $msvc = $cl.Directory.Parent.Parent.Parent.FullName   # ...\VC\Tools\MSVC\<ver>
-          "UKE_MSVC_DIR=$msvc"                              >> $env:GITHUB_ENV
-          "MSVC_VERSION=$($cl.Directory.Parent.Parent.Parent.Name)" >> $env:GITHUB_ENV
-          Write-Host "Selected MSVC: $msvc"
-
-      - name: Locate Windows SDK
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10'
-          $incs = Get-ChildItem -Path (Join-Path $sdk 'Include') -Directory -ErrorAction SilentlyContinue |
-                  Where-Object { $_.Name -match '^10\.0\.\d+\.\d+$' } | Sort-Object Name -Descending
-          if (-not $incs) { throw "::error::Windows SDK not found under $sdk\Include" }
-          $ver = ($incs | Where-Object Name -eq '10.0.26100.0' | Select-Object -First 1).Name
-          if (-not $ver) { $ver = ($incs | Select-Object -First 1).Name }
-          "UKE_SDK_DIR=$sdk"    >> $env:GITHUB_ENV
-          "SDK_VERSION=$ver"    >> $env:GITHUB_ENV
-          Write-Host "Selected Windows SDK: $ver ($sdk)"
-
       - name: Cache pinned WDK NuGet packages
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/uke-wdk-${{ env.WDK_PIN }}
-          key: uke-wdk-${{ env.WDK_PIN }}-v1      # bump -vN to invalidate
+          path: ${{ runner.temp }}\uke-wdk-26100-6584
+          key: uke-wdk-10.0.26100.6584-v1
 
-      - name: Build all drivers, host tests, InfVerif & UFS import gate
+      - name: Build all drivers (host tests + InfVerif + UFS import gate)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $src = Join-Path $env:GITHUB_WORKSPACE 'uke-woa-repository'
-          $ci  = Join-Path $env:RUNNER_TEMP 'uke-ci'
-          New-Item -ItemType Directory -Force -Path $ci | Out-Null
-          $wdk = Join-Path $env:RUNNER_TEMP "uke-wdk-$env:WDK_PIN"
-          Push-Location $src
-          try {
-            # No --clean-out: the package step needs out/pkg on disk.
-            python tools/uke_build.py `
-              --fetch-wdk $wdk `
-              --build-all `
-              --check-ufs-imports `
-              --check-inf `
-              --verify-thp-offline `
-              --export-compile-commands "$ci\compile_commands.arm64.json" `
-              --compdb-arch arm64 `
-              --report "$ci\build-report.json" `
-              2>&1 | Tee-Object -FilePath "$ci\drivers-build.log"
-            if ($LASTEXITCODE -ne 0) { throw "uke_build.py failed with exit code $LASTEXITCODE" }
-          } finally {
-            Pop-Location
-          }
+          Set-Location uke-woa
+          $wdkDir = "$env:RUNNER_TEMP\uke-wdk-26100-6584"
+          $artDir = "$env:RUNNER_TEMP\uke-ci-artifacts"
+          New-Item -ItemType Directory -Force -Path $artDir | Out-Null
+          # Mirrors upstream ci-baseline.yml (minus --clean-out: we need the
+          # harvested packages, and minus compdb export: not needed here).
+          python tools/uke_build.py `
+            --fetch-wdk "$wdkDir" `
+            --build-all `
+            --check-ufs-imports `
+            --check-inf `
+            --verify-thp-offline `
+            --report "$artDir\build-report.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Stage driver package, manifest and hashes
+      - name: Collect driver packages + report
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $ci    = Join-Path $env:RUNNER_TEMP 'uke-ci'
-          $src   = Join-Path $env:GITHUB_WORKSPACE 'uke-woa-repository'
-          $stage = Join-Path $ci 'package'
-          New-Item -ItemType Directory -Force -Path $stage | Out-Null
-
-          # Per-driver package outputs (uke_build.py already looped over tools/manifest/drivers.json).
-          foreach ($root in @('drivers', 'gpl')) {
-            Get-ChildItem -Path (Join-Path $src $root) -Directory -ErrorAction SilentlyContinue | ForEach-Object {
-              $pkg = Join-Path $_.FullName 'out\pkg'
-              if (Test-Path $pkg) {
-                $dest = Join-Path $stage "$root\$($_.Name)"
-                New-Item -ItemType Directory -Force -Path $dest | Out-Null
-                Copy-Item -Path (Join-Path $pkg '*') -Destination $dest -Recurse -Force
-              }
-            }
+          $artDir = "$env:RUNNER_TEMP\uke-ci-artifacts"
+          $pkgDir = Join-Path $artDir 'packages'
+          New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
+          $files = Get-ChildItem -Path 'uke-woa\drivers' -Recurse -File |
+            Where-Object { $_.FullName -match '\\out\\pkg\\' }
+          if (-not $files) { throw 'no driver packages found under drivers/*/out/pkg' }
+          foreach ($f in $files) { Copy-Item $f.FullName -Destination $pkgDir -Force }
+          Copy-Item (Join-Path $artDir 'build-report.json') $pkgDir -Force
+          $sums = Get-ChildItem $pkgDir -File | Sort-Object Name | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
           }
-          $sysCount = @(Get-ChildItem $stage -Recurse -Filter *.sys).Count
-          if ($sysCount -eq 0) { throw "::error::No .sys files were staged -- driver build produced no package output" }
+          Set-Content -Path (Join-Path $pkgDir 'SHA256SUMS') -Value ($sums -join "`n")
+          Write-Host "collected $($files.Count) package files"
+          Get-Content (Join-Path $pkgDir 'SHA256SUMS')
 
-          # Optional user-supplied firmware blobs (artifact input only).
-          $fw = Join-Path $env:RUNNER_TEMP 'firmware-in'
-          if (Test-Path $fw) {
-            Copy-Item $fw (Join-Path $stage 'firmware') -Recurse -Force
-          }
-
-          Copy-Item "$ci\build-report.json", "$ci\compile_commands.arm64.json" $stage
-
-          $commit = (git -C $src rev-parse HEAD).Trim()
-          $files = Get-ChildItem $stage -Recurse -File |
-                   Where-Object { $_.Name -notin @('SHA256SUMS.txt', 'package-manifest.json') }
-          $entries = foreach ($f in $files) {
-            [ordered]@{
-              path   = [IO.Path]::GetRelativePath($stage, $f.FullName).Replace('\','/')
-              bytes  = $f.Length
-              sha256 = (Get-FileHash -Algorithm SHA256 $f.FullName).Hash.ToLower()
-            }
-          }
-          $manifest = [ordered]@{
-            schema        = 1
-            source        = 'MuxYang/uke-woa-repository'
-            source_commit = $commit
-            wdk           = $env:WDK_PIN
-            msvc          = $env:MSVC_VERSION
-            windows_sdk   = $env:SDK_VERSION
-            runner        = "$env:ImageOS $env:ImageVersion"
-            files         = @($entries)
-          }
-          $manifest | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 (Join-Path $stage 'package-manifest.json')
-
-          Get-ChildItem $stage -Recurse -File |
-            Where-Object Name -ne 'SHA256SUMS.txt' |
-            Sort-Object FullName |
-            ForEach-Object {
-              "{0}  {1}" -f (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower(),
-                [IO.Path]::GetRelativePath($stage, $_.FullName).Replace('\','/')
-            } | Set-Content -Encoding ascii (Join-Path $stage 'SHA256SUMS.txt')
-
-          Compress-Archive -Path "$stage\*" -DestinationPath "$ci\uke-driver-package.zip" -CompressionLevel Optimal -Force
-          Get-ChildItem $ci | Select-Object Name, Length
-
-      - name: Upload driver package and reports
+      - name: Upload driver packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: uke-driver-package
-          path: |
-            ${{ runner.temp }}/uke-ci/uke-driver-package.zip
-            ${{ runner.temp }}/uke-ci/build-report.json
-            ${{ runner.temp }}/uke-ci/compile_commands.arm64.json
+          name: uke-driver-packages
+          path: ${{ runner.temp }}\uke-ci-artifacts\packages
           retention-days: 90
           if-no-files-found: error
 
-      - name: Upload build log
+      - name: Upload build report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: uke-driver-build-log-${{ github.run_id }}
-          path: ${{ runner.temp }}/uke-ci/drivers-build.log
+          name: uke-driver-report-${{ github.run_id }}
+          path: ${{ runner.temp }}\uke-ci-artifacts\build-report.json
           retention-days: 90
           if-no-files-found: warn
 
       - name: Annotate failure
         if: failure()
-        shell: pwsh
-        run: |
-          Write-Host "::error title=Driver package build failed::See 'uke-driver-build-log-${{ github.run_id }}' and build-report.json for per-driver details."
-
-      - name: Job summary
-        if: always()
-        shell: pwsh
-        run: |
-          $ci = Join-Path $env:RUNNER_TEMP 'uke-ci'
-          $commit = ''
-          if (Test-Path "$env:GITHUB_WORKSPACE/uke-woa-repository/.git") {
-            $commit = (git -C "$env:GITHUB_WORKSPACE/uke-woa-repository" rev-parse HEAD 2>$null)
-          }
-          @(
-            '## WOA driver package',
-            '',
-            '| Item | Value |',
-            '|---|---|',
-            "| Upstream | MuxYang/uke-woa-repository @ $commit |",
-            "| WDK | $env:WDK_PIN (NuGet, SHA-256 verified by uke_build.py) |",
-            "| MSVC | $env:MSVC_VERSION |",
-            "| Windows SDK | $env:SDK_VERSION |",
-            "| Runner image | $env:ImageOS $env:ImageVersion |"
-          ) | Add-Content $env:GITHUB_STEP_SUMMARY
-          if (Test-Path "$ci\build-report.json") {
-            $r = Get-Content "$ci\build-report.json" -Raw | ConvertFrom-Json
-            $ok  = @($r.components | Where-Object ok).Count
-            $bad = @($r.components | Where-Object { -not $_.ok }).Count
-            "| Drivers | $ok passed, $bad failed |" | Add-Content $env:GITHUB_STEP_SUMMARY
-          }
+        run: echo "::error title=Driver build failed::See the job log; upstream reference is MuxYang/uke-woa-repository@${{ inputs.uke_repo_ref }}, tools/uke_build.py."

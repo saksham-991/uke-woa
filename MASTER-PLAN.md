@@ -50,3 +50,47 @@ Labor subagents MUST run on the free non-Nvidia models:
 - `opencode/subq-savant-1.4-free`
 - `opencode/muse-ember-1.1-free#max`
 Only the orchestrator (this session) stays on the main model for final judgment calls.
+
+### Tool access policy (user grant, 2026-12-17)
+
+- `langsearch` (via execute): preferred web research; cite sources.
+- REA reverse-engineering suite (via execute): for local artifact/binary RE —
+  primary candidate for the `uefi_a.img` → `Binaries/uke` extraction wave.
+- Brave browser automation (uiautomator tap/click): LAST RESORT only, when
+  webfetch+langsearch fail. Hard constraints: **only 02:00–10:00 device-local
+  time**, only when genuinely needed, **NO audio may play**. Not required;
+  used at orchestrator discretion.
+
+## REVISION 2026-12-17 — MuxYang discovery (answers "uke not muyu")
+
+`MuxYang/uke-woa-repository` (public, MIT, pushed 2026-12-14) is a complete
+**uke-native** WOA driver stack — SM7675 hardware DB, `ACPI\UKE*` IDs, zero muyu
+code — **live-verified on the Xiaomi Pad 7**:
+- WiFi `uke-wpss` (QCA6750): 5 GHz WPA3, 1201 Mbps link on device
+- Bluetooth `uke-bt` (WCN6750): headset enumerated on device
+- Speaker `uke-audio` (4x FS19xx): playback verified on device
+- Touch `uke-touch-hid` (NT36532): pen/touch/palm-reject verified on device
+- Display+GPU: external `MuxYang/uke-woa-adreno732` (AGPL) **LIVE** on Windows
+  11 ARM64 build 26300 — DWM hardware scanout, D3D11 120 fps (2026-12-08)
+- Boot storage `uke-ufs`: Windows boot drive + A/B slot switch live-verified
+
+Consequences:
+1. **Drivers**: hand-rolled MSVC/WDK workflow replaced by a mirror of their
+   Phase 0 gate — clone `MuxYang/uke-woa-repository@cb99120`, run
+   `tools/uke_build.py --fetch-wdk --build-all` (vswhere MSVC auto-discovery,
+   pinned WDK NuGet 10.0.26100.6584, SHA-256 verified). Their ARM64 build job
+   is green on windows-latest; their only CI failure is a governance snapshot
+   hash (not the build).
+2. **UEFI source**: `MuxYang/Mu-Silicium-uke@739df8f` (branch `uke`, latest).
+   Allenwdk's later fixes (S4/winresume, WFI `_LPI`, wave2 USB-C) live on
+   `Allenwdk/uefi-uke@feat/uke-woa` (`7915ce3`) — cherry-pick candidates.
+3. **Binaries/uke**: muyu+Xhci tree demoted to BUILD STOPGAP only (proves the
+   FD pipeline; NOT a boot candidate — muyu itself is Windows-boot ❌). The
+   real tree must be extracted from the device's own `uefi_a.img` per
+   README.uke.md licensing boundary. Extraction = next subagent wave
+   (Python lzma + FV/FFS walk; REA suite available for verification).
+4. **Signing**: no keys exist anywhere in this ecosystem; the user test-signs
+   SYS/CAT with their own cert + `testsigning` (their docs/build.md).
+5. **GPU**: `build-gpu.yml` builds `MuxYang/uke-woa-adreno732@7245002`
+   (Adreno732.sys) unsigned; needs armasm64 + WDK 10.0.26100 headers on the
+   runner; diagnostics step reports the exact missing path on failure.

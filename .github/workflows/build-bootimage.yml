@@ -82,6 +82,38 @@ jobs:
           ( cd uefi/Binaries/uke && find . -type f -print0 | sort -z | xargs -0 sha256sum > "$dst/SHA256SUMS" )
           echo "Overlaid firmware blobs into uefi/Binaries/uke (runner only, never committed)."
 
+      - name: Assemble Binaries/uke stopgap (muyu tree + Xhci overlay)
+        if: "inputs.firmware_artifact_name == ''"
+        run: |
+          set -euo pipefail
+          # Binaries/uke is never committed upstream: the uke developers place it
+          # by hand inside the submodule working dir (untracked; Allenwdk's pin
+          # fd04e74 is a plain Device-Binaries commit with no uke/ tree). Until we
+          # extract the REAL tree from the device's own uefi_a firmware, use the
+          # Device-Binaries muyu (SM8635 sibling) tree + Xhci overlay as a BUILD
+          # stopgap. Binary-wrapper INFs compile nothing, so this proves the FD
+          # build pipeline end-to-end, NOT runtime correctness on SM7675.
+          db="$RUNNER_TEMP/Device-Binaries"
+          git clone --depth 1 https://github.com/Project-Silicium/Device-Binaries.git "$db"
+          mkdir -p uefi/Binaries/uke
+          cp -a "$db/muyu/." uefi/Binaries/uke/
+          overlaid=""
+          for d in annibale pagani; do
+            if [ -d "$db/$d/QcomPkg/Drivers/XhciDxe" ]; then
+              for x in XhciDxe XhciPciEmulationDxe; do
+                cp -a "$db/$d/QcomPkg/Drivers/$x" uefi/Binaries/uke/QcomPkg/Drivers/
+              done
+              overlaid="$d"
+              break
+            fi
+          done
+          if [ -z "$overlaid" ]; then
+            echo "::error::no Xhci overlay source found (tried annibale, pagani)"; exit 1
+          fi
+          n_inf=$(find uefi/Binaries/uke -name '*.inf' | wc -l)
+          n_raw=$(find uefi/Binaries/uke/RawFiles -type f 2>/dev/null | wc -l)
+          echo "Binaries/uke assembled: muyu tree + Xhci overlay from '$overlaid' ($n_inf INFs, $n_raw RawFiles)"
+
       - name: Install UEFI build dependencies (clang/LLVM, EDK2 deps)
         run: |
           set -euo pipefail

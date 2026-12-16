@@ -1,0 +1,83 @@
+# .github/workflows/build-gpu.yml
+# Builds the external Adreno 732 WDDM 2.7 KMD (Adreno732.sys) for uke from
+# MuxYang/uke-woa-adreno732 (AGPL-3.0-or-later), on a hosted Windows runner.
+#
+# This is the display+GPU path documented in uke-woa-repository's
+# docs/gpu-port-status.md (LIVE on Xiaomi Pad 7, Windows 11 ARM64 build 26300,
+# verified 2026-12-08). Built UNSIGNED here: per ecosystem policy no signing
+# keys are distributed; the user test-signs SYS/CAT with their own certificate
+# and enables test signing on device.
+#
+# Requires on the runner: MSVC ARM64 toolset (vswhere component
+# Microsoft.VisualStudio.Component.VC.Tools.ARM64) and WDK 10.0.26100 headers
+# (Include/Lib/bin). If the runner lacks the WDK layout, the build script
+# throws with the exact missing path; fix by staging the WDK NuGet tree and
+# passing -KitsRoot/-WdkVersion (see scripts notes below).
+name: Build Adreno 732 GPU driver
+
+on:
+  workflow_dispatch:
+    inputs:
+      adreno_repo_ref:
+        description: "Commit SHA of MuxYang/uke-woa-adreno732 to build"
+        type: string
+        default: "72450021b60d7e5e748636610caaa2d409ac88fc"
+
+concurrency:
+  group: gpu-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-gpu:
+    name: Adreno732.sys ARM64 WDDM KMD
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout MuxYang/uke-woa-adreno732 (pinned)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: MuxYang/uke-woa-adreno732
+          ref: ${{ inputs.adreno_repo_ref || '72450021b60d7e5e748636610caaa2d409ac88fc' }}
+          path: adreno732
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Report toolchain layout (diagnostics)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'SilentlyContinue'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          Write-Host "vswhere: $vswhere (exists: $(Test-Path $vswhere))"
+          if (Test-Path $vswhere) {
+            & $vswhere -latest -products * -property installationPath
+            & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.ARM64 -property installationPath
+          }
+          $kits = 'C:\Program Files (x86)\Windows Kits\10'
+          Write-Host "Kits root exists: $(Test-Path $kits)"
+          Get-ChildItem "$kits\Include" -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }
+          Get-ChildItem "$kits\Lib" -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }
+
+      - name: Build Adreno732.sys (unsigned)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location adreno732
+          powershell -ExecutionPolicy Bypass -File scripts/build_kmd_arm64.ps1 -OutDir out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem out -File | ForEach-Object { '{0}  {1} bytes' -f $_.Name, $_.Length }
+
+      - name: Upload GPU driver artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-gpu-adreno732
+          path: adreno732/out
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Annotate failure
+        if: failure()
+        run: echo "::error title=GPU KMD build failed::Check the toolchain-layout diagnostics step; the script throws with the exact missing path (WDK headers / armasm64 / VS ARM64 component)."
