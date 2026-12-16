@@ -25,7 +25,7 @@ on:
 
 concurrency:
   group: drivers-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false   # driver builds are long; never cancel them on push
 
 permissions:
   contents: read
