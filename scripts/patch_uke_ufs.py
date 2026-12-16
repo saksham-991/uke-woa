@@ -86,6 +86,21 @@ def main() -> int:
         "        unmapBackupGpt[12] = (uint8_t)(winEnd >> 24); unmapBackupGpt[13] = (uint8_t)(winEnd >> 16);\n"
         "        unmapBackupGpt[14] = (uint8_t)(winEnd >> 8);  unmapBackupGpt[15] = (uint8_t)winEnd;\n")
     edit(test, anchor3, block3, applied_marker="unmapOk[12] = (uint8_t)(winStart")
+
+    # The INF defaults ReadOnlyMode=1 and a zero write window. Inf2Cat runs
+    # AFTER this patch in CI, so the catalog covers the patched INF.
+    inf = root / "uke_ufs.inf"
+    edit(inf, 'HKR,, "ReadOnlyMode",      0x00010001, 1',
+         'HKR,, "ReadOnlyMode",      0x00010001, 0', applied_marker='"ReadOnlyMode",      0x00010001, 0')
+    edit(inf, 'HKR, "Parameters\\Device", "ReadOnlyMode",      0x00010003, 1',
+         'HKR, "Parameters\\Device", "ReadOnlyMode",      0x00010003, 0',
+         applied_marker='"Parameters\\Device", "ReadOnlyMode",      0x00010003, 0')
+    edit(inf, 'HKR, "Parameters\\Device", "WriteAllowStartLba",0x00010003, 0',
+         'HKR, "Parameters\\Device", "WriteAllowStartLba",0x00010003, 17078016',
+         applied_marker='"WriteAllowStartLba",0x00010003, 17078016')
+    edit(inf, 'HKR, "Parameters\\Device", "WriteAllowEndLba",  0x00010003, 0',
+         'HKR, "Parameters\\Device", "WriteAllowEndLba",  0x00010003, 30709754',
+         applied_marker='"WriteAllowEndLba",  0x00010003, 30709754')
     return 0
 
 

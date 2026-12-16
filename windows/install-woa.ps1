@@ -89,6 +89,18 @@ if (-not $SkipFirmware) {
     }
 }
 
+# 5b. uke_ufs write window (belt and suspenders: the patched INF sets these
+#     too, but a stale driver-store copy must never leave the disk read-only).
+#     Values = esp.start .. last-usable-LBA from upstream flash_gpt.py
+#     split(gib=52) on this device's GPT.
+$ufsKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\uke_ufs\Parameters\Device'
+New-Item -Path $ufsKey -Force | Out-Null
+foreach ($kv in @(@{n='ReadOnlyMode';v=0}, @{n='WriteAllowLun';v=0},
+                  @{n='WriteAllowStartLba';v=17078016}, @{n='WriteAllowEndLba';v=30709754})) {
+    Set-ItemProperty $ufsKey -Name $kv.n -Value $kv.v -Type DWord
+}
+L "uke_ufs write window registry values set (ReadOnlyMode=0, 17078016..30709754)"
+
 # 5. Adreno732 service parameters (gpu-port-status.md: DisableHw3D=0,
 #    HwStopAt=0, SmcSkipFid=0x42002801, SmcSkipFid2=0)
 foreach ($svc in 'Adreno732', 'adreno732') {
