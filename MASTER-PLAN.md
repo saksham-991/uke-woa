@@ -120,3 +120,38 @@ Consequences:
   died of context overflow; v2 relaunched with compact brief
   (ses_d7f9d8201ffeCTNufq87gtVaZp). Probe result so far: not LZMA-alone;
   MBN/FFS/raw-LZMA diagnosis ongoing.
+
+## REVISION 2026-12-17 (later) -- UPSTREAM DEPLOYMENT FLOW, VERIFIED FROM REPOS
+
+The real install path (MuxYang/uke-woa-tools release_pack, read verbatim):
+
+1. Tablet boots **TWRP recovery** (A slot) -> PC runs `flash.py`
+   (flash.py:306). It dumps/validates GPT (`flash_gpt.py`), auto-backs up
+   factory GPT + boot_b (flash.py:372).
+2. `split(g, win_gib, 0)` (flash_gpt.py:162) writes the 35-entry GPT:
+   userdata shrunk from the END, then esp (512 MiB), msr (16 MiB), win.
+   On THIS device at --win-gib 52 (upstream's recommended default):
+   userdata 2961408..17078015 | esp 17078016..17209087 |
+   msr 17209088..17213183 | win 17213184..30709503 | last usable 30709754.
+   `related()` validates the transition; our preflight.py passes it on the
+   real GPT.
+3. Fastboot: `erase metadata`, `erase userdata` (flash.py:390-391),
+   `flash esp`, `-S 256M flash win`, `flash boot_b` (flash.py:395-400).
+4. Windows first boot: device prep -> reboot -> C: auto-expands -> OOBE
+   (flash.py:405). Dual-boot: Android on A stays; slot switch via the KSU
+   module `ksu-uke-boot-windows` (AIDL IBootControl).
+5. UFS write window: `UkeUfsWriteWindowValid` (uke_ufs_codec.c:449) requires
+   `start >= 32455424 && end <= 61949946` (uke_ufs_hw.h:93-94) -- the 256 GB
+   "sheng" window, 6.66 GiB past our last usable LBA -> ReadOnlyMode=1 on
+   this 128 GB unit. Fixed by patches/uke-ufs-128gb-window.patch
+   (17078016..30709754, from upstream's own split()). Registry overrides:
+   ReadOnlyMode/WriteAllowLun/WriteAllowStartLba/WriteAllowEndLba
+   (uke_ufs_hwinit.c:133-138).
+
+On-tablet image assembly is viable: ntfs-3g + wimlib installed, FUSE NTFS
+mount under su verified, mtools for the FAT32 ESP. esp.img/win.img are
+upstream release-pack files (not in the public repo) -- we assemble them
+with scripts/assemble-win-images.sh from official UUP media + our drivers/
+firmware. BCD: generated in CI with device/osdevice=locate (location
+independent); slot finishing `finish('dual')` is UNVERIFIED IN REPO
+(flash_device.py is not published).
