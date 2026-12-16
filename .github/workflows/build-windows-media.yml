@@ -1,15 +1,15 @@
 # .github/workflows/build-windows-media.yml
-# Produces the two remaining pieces needed to install Windows on the tablet:
-#   1. uke-win-media: install.wim (Windows 11 ARM64, multi-edition) via UUP dump
-#   2. uke-bcd-store: a ready-made BCD (testsigning on, recovery disabled)
-# Heavy download/convert runs on the runner only. No device access needed.
+# Produces the Windows install media needed for the uke dual-boot, on a hosted
+# Windows runner (never on the tablet). No build ID required: UUP dump's own
+# listid API is queried for a full "Windows 11, version 25H2" ARM64 release
+# (build 26200 series -- the version MuxYang's uke stack targets).
 name: Build Windows install media
 
 on:
   workflow_dispatch:
     inputs:
       build_id:
-        description: "UUP build ID (empty = latest known good for uke: 26300-series)"
+        description: "UUP dump UUID (blank = auto-discover 25H2 ARM64)"
         type: string
         default: ""
 
@@ -22,75 +22,105 @@ permissions:
 
 jobs:
   win-media:
-    name: Windows 11 ARM64 install.wim (UUP)
+    name: Windows 11 ARM64 25H2 install.wim (UUP)
     runs-on: windows-latest
-    timeout-minutes: 240
+    timeout-minutes: 300
     steps:
-      - name: Fetch UUP conversion package (arm64, latest public build)
+      - name: Discover UUP build ID (25H2, arm64)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          # uupdump API: newest arm64 build for the selected channel
-          $api = Invoke-RestMethod -Uri "https://api.uupdump.net/fetchupdate.php?id=&search=arm64&sortby=date" -ErrorAction SilentlyContinue
-          if (-not $api -or -not $api.response.updateId) {
-            # fallback: known build listing page scrape via fetchupdate without id
-            $api = Invoke-RestMethod -Uri "https://api.uupdump.net/listlangs.php?id=latest" -ErrorAction SkipHttpErrorCheck
+          $id = "${{ inputs.build_id }}"
+          if ([string]::IsNullOrWhiteSpace($id)) {
+            # UUP dump listid API: pick a FULL 25H2 release (not a cumulative
+            # "Update for Windows 11" entry) with arm64 architecture.
+            $raw = Invoke-RestMethod -Uri "https://api.uupdump.net/listid.php?search=26200&sortby=date" -TimeoutSec 60
+            $cand = @($raw.response.builds.PSObject.Properties |
+              Where-Object { $_.Value.arch -eq 'arm64' -and $_.Value.title -match '25H2' } |
+              Sort-Object { [int]$_.Value.build.Split('.')[1] } -Descending)
+            if (-not $cand -or $cand.Count -eq 0) { throw "no full 25H2 arm64 UUP build in listid response" }
+            $best = $cand[0].Value
+            $id = $best.uuid
+            Write-Host "discovered: $($best.title) / $($best.build) / $id"
           }
-          # Robust path: use the documented quick-flow createpackage endpoint
-          $build = "${{ inputs.build_id }}"
-          $lang = "en-us"; $edition = "professional"
-          $enc = [System.Uri]::EscapeDataString
-          $url = "https://api.uupdump.net/createpackage.php?" +
-                 "id=$build&type=download&aria2=2&auto=1&updates=1&cleanup=1&lang=$lang&edition=$edition"
-          # If no explicit build id, discover one first:
-          if ([string]::IsNullOrWhiteSpace($build)) {
-            $page = Invoke-WebRequest -Uri "https://uupdump.net/fetchupd.php?arch=arm64&ring=retail" -UseBasicParsing
-            if ($page.Content -match 'fetchupd\.php\?s=[^"&]+&id=([0-9a-f\-]+)') { $build = $Matches[1] }
-            elseif ($page.Content -match 'id=([0-9a-f\-]{36})') { $build = $Matches[1] }
-            if ([string]::IsNullOrWhiteSpace($build)) { throw "could not discover latest arm64 build id from uupdump" }
-          }
-          Write-Host "UUP build: $build"
-          $pkg = Invoke-WebRequest -Uri ("https://api.uupdump.net/createpackage.php?id=$build" +
-                 "&type=download&aria2=2&auto=1&updates=1&cleanup=1&lang=$enc($lang)&edition=$enc($edition)") -UseBasicParsing
-          $zip = "$env:RUNNER_TEMP\uup.zip"
-          [System.IO.File]::WriteAllBytes($zip, $pkg.Content)
-          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\uup" -Force
-          Write-Host "conversion package staged"
+          if ($id -notmatch '^[0-9a-f\-]{36}$') { throw "invalid UUP UUID: $id" }
+          "UUP_ID=$id" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
-      - name: Convert to ISO / extract install.wim
+      - name: Create UUP conversion package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $url = "https://api.uupdump.net/createpackage.php?id=$env:UUP_ID" +
+                 "&type=download&aria2=0&auto=0&updates=1&cleanup=1" +
+                 "&lang=en-us&edition=professional"
+          Write-Host "request: $url"
+          $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 180
+          $zip = "$env:RUNNER_TEMP\uup.zip"
+          [System.IO.File]::WriteAllBytes($zip, $r.Content)
+          if ((Get-Item $zip).Length -lt 4096) { throw "UUP package too small; API returned an error" }
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\uup" -Force
+          Get-ChildItem "$env:RUNNER_TEMP\uup" | Select-Object Name, Length
+          $down = @(Get-ChildItem "$env:RUNNER_TEMP\uup" -Filter 'download*.cmd' -Recurse)
+          $conv = @(Get-ChildItem "$env:RUNNER_TEMP\uup" -Filter 'convert*.cmd' -Recurse)
+          if (-not $down -or -not $conv) { throw "UUP package missing download/convert scripts" }
+          "UUP_DOWN=$($down[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "UUP_CONV=$($conv[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Download + convert to ISO
         shell: cmd
         run: |
           cd /d "%RUNNER_TEMP%\uup"
-          call convert_UUP.cmd "%RUNNER_TEMP%\ISO" convert 1
+          call "%UUP_DOWN%"
+          if errorlevel 1 exit /b 1
+          mkdir "%RUNNER_TEMP%\ISO"
+          call "%UUP_CONV%" "%RUNNER_TEMP%\ISO" convert
           if errorlevel 1 exit /b 1
           dir "%RUNNER_TEMP%\ISO"
 
-      - name: Harvest install.wim
+      - name: Harvest install.wim + boot EFI files
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $iso = Get-ChildItem "$env:RUNNER_TEMP\ISO" -Filter *.iso | Select-Object -First 1
-          if (-not $iso) { throw "no ISO produced" }
-          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\out" | Out-Null
+          $iso = Get-ChildItem "$env:RUNNER_TEMP\ISO" -Filter *.iso -Recurse |
+                 Sort-Object Length -Descending | Select-Object -First 1
+          if (-not $iso) { throw "no ISO produced by UUP conversion" }
+          $out = "$env:RUNNER_TEMP\out"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
           $mount = "$env:RUNNER_TEMP\mount"
           New-Item -ItemType Directory -Force -Path $mount | Out-Null
           Mount-WindowsImage -ImagePath $iso.FullName -Index 1 -Path $mount -ReadOnly
-          # essential offline driver staging source: boot mgfw + winsxs boot files live in the wim
-          Copy-Item "$mount\sources\install.wim" "$env:RUNNER_TEMP\out\install.wim" -ErrorAction SilentlyContinue
-          Dismount-WindowsImage -Path $mount -Discard
-          # extract install.wim straight from the ISO if not inside the mount
-          if (-not (Test-Path "$env:RUNNER_TEMP\out\install.wim")) {
-            $7z = (Get-Command 7z -ErrorAction SilentlyContinue).Source
-            if (-not $7z) { $7z = "$env:ProgramFiles\7-Zip\7z.exe" }
-            & $7z e $iso.FullName sources/install.wim -o"$env:RUNNER_TEMP\out" -y
+          Copy-Item "$mount\sources\install.wim" "$out\install.wim" -Force
+          # bootmgfw.efi + friends for the ESP (bcdboot alternative staging)
+          if (Test-Path "$mount\Windows\Boot\EFI") {
+            New-Item -ItemType Directory -Force -Path "$out\boot-efi" | Out-Null
+            Copy-Item "$mount\Windows\Boot\EFI\*" "$out\boot-efi" -Force -Recurse
           }
-          if (-not (Test-Path "$env:RUNNER_TEMP\out\install.wim")) { throw "install.wim not harvested" }
-          Get-Item "$env:RUNNER_TEMP\out\install.wim" | Select-Object Name, Length
-          Set-Location "$env:RUNNER_TEMP\out"
-          (Get-FileHash install.wim -Algorithm SHA256).Hash.ToLower() + "  install.wim" | Set-Content SHA256SUMS
+          Dismount-WindowsImage -Path $mount -Discard
+          $wim = Get-Item "$out\install.wim"
+          Write-Host "install.wim: $($wim.Length) bytes"
+          # Artifact files >~1 GB are slow/fragile; split into 1.6 GiB parts.
+          $chunk = 1600 * 1024 * 1024
+          $fs = [System.IO.File]::OpenRead($wim.FullName)
+          $buf = New-Object byte[] $chunk
+          $i = 0
+          while (($n = $fs.Read($buf, 0, $chunk)) -gt 0) {
+            $part = Join-Path $out ("install.wim.part{0:d2}" -f $i)
+            $os = [System.IO.File]::Create($part)
+            $os.Write($buf, 0, $n)
+            $os.Close()
+            $i++
+          }
+          $fs.Close()
+          Remove-Item $wim.FullName -Force
+          Set-Location $out
+          $lines = Get-ChildItem -File | Sort-Object Name | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+          }
+          Set-Content SHA256SUMS -Value $lines
           Get-Content SHA256SUMS
+          Write-Host "rejoin on device: cat install.wim.part* > install.wim"
 
-      - name: Upload install.wim
+      - name: Upload Windows media
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: uke-win-media
@@ -99,37 +129,6 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  bcd-store:
-    name: BCD store (testsigning, no recovery)
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - name: Generate BCD with bcdedit
-        shell: cmd
-        run: |
-          mkdir "%RUNNER_TEMP%\bcd"
-          cd /d "%RUNNER_TEMP%\bcd"
-          bcdedit /createstore BCD
-          bcdedit /store BCD /create {bootmgr} /d "Windows Boot Manager"
-          bcdedit /store BCD /set {bootmgr} device partition=X:
-          bcdedit /store BCD /set {bootmgr} timeout 5
-          for /f "tokens=2 delims={}" %%i in ('bcdedit /store BCD /create /d "Windows 11 (uke)" /application osloader') do set GUID={%%i}
-          bcdedit /store BCD /set %GUID% device partition=C:
-          bcdedit /store BCD /set %GUID% osdevice partition=C:
-          bcdedit /store BCD /set %GUID% path \Windows\system32\winload.efi
-          bcdedit /store BCD /set %GUID% systemroot \Windows
-          bcdedit /store BCD /set %GUID% testsigning on
-          bcdedit /store BCD /set %GUID% nointegritychecks on
-          bcdedit /store BCD /set %GUID% recoveryenabled no
-          bcdedit /store BCD /set {bootmgr} default %GUID%
-          bcdedit /store BCD /set {bootmgr} displayorder %GUID%
-          bcdedit /store BCD /enum
-          if errorlevel 1 exit /b 1
-
-      - name: Upload BCD
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: uke-bcd-store
-          path: ${{ runner.temp }}\bcd\BCD
-          retention-days: 90
-          if-no-files-found: error
+      - name: Annotate failure
+        if: failure()
+        run: echo "::error title=Windows media build failed::Check the UUP discovery/download/convert steps; pass a known UUP UUID via build_id if listid discovery regresses."

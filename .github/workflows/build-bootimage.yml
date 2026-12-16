@@ -28,7 +28,11 @@ on:
         type: string
         default: ""
       firmware_run_id:
-        description: "Run ID that produced the firmware artifact"
+        description: "Run ID that produced firmware_artifact_name"
+        type: string
+        default: ""
+      firmware_release_tag:
+        description: "Optional DRAFT release tag holding uefi_a.img (private staging; deleted after use)"
         type: string
         default: ""
 
@@ -83,19 +87,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FW_ARTIFACT: ${{ inputs.firmware_artifact_name }}
           FW_RUN_ID: ${{ inputs.firmware_run_id }}
+          FW_RELEASE: ${{ inputs.firmware_release_tag }}
         run: |
           set -euo pipefail
           mkdir -p uefi/Binaries/uke
+          dst="$RUNNER_TEMP/firmware"
+          mkdir -p "$dst"
           stopgap=false
-          if [ -n "$FW_ARTIFACT" ]; then
+          source="none"
+          if [ -n "$FW_RELEASE" ]; then
+            # Draft release = private staging of the user's own uefi_a.img.
+            echo "Downloading firmware from draft release '$FW_RELEASE'"
+            gh release download "$FW_RELEASE" --repo "$GITHUB_REPOSITORY" -D "$dst" --clobber
+            source="release"
+          elif [ -n "$FW_ARTIFACT" ]; then
             if [ -z "$FW_RUN_ID" ]; then
               echo "::error::firmware_run_id is required when firmware_artifact_name is set"; exit 1
             fi
-            dst="$RUNNER_TEMP/firmware"
-            mkdir -p "$dst"
             gh run download "$FW_RUN_ID" --repo "$GITHUB_REPOSITORY" -n "$FW_ARTIFACT" -D "$dst"
+            source="artifact"
+          fi
+
+          if [ "$source" != "none" ]; then
             if [ -z "$(find "$dst" -type f -print -quit)" ]; then
-              echo "::error::Firmware artifact '$FW_ARTIFACT' is empty"; exit 1
+              echo "::error::firmware source '$source' is empty"; exit 1
             fi
             if [ -f "$dst/uefi_a.img" ]; then
               echo "Real uke firmware present -- running extractor"
@@ -106,36 +121,48 @@ jobs:
                 rm -rf uefi/Binaries/uke; mkdir -p uefi/Binaries/uke; stopgap=true
               fi
             elif [ -d "$dst/Binaries/uke" ]; then
-              echo "Pre-extracted tree in artifact -- using as-is"
+              echo "Pre-extracted tree in firmware source -- using as-is"
               cp -a "$dst/Binaries/uke/." uefi/Binaries/uke/
             else
-              echo "Legacy flat blob overlay (no uefi_a.img, no tree)"
+              echo "Legacy flat blob overlay"
               find "$dst" -type f -exec cp -v {} uefi/Binaries/uke/ \;
             fi
           else
             stopgap=true
           fi
+
           if [ "$stopgap" = "true" ]; then
             db="$RUNNER_TEMP/Device-Binaries"
             git clone --depth 1 https://github.com/Project-Silicium/Device-Binaries.git "$db"
             cp -a "$db/muyu/." uefi/Binaries/uke/
-            overlaid=""
-            for d in annibale pagani; do
-              if [ -d "$db/$d/QcomPkg/Drivers/XhciDxe" ]; then
-                for x in XhciDxe XhciPciEmulationDxe; do
-                  cp -a "$db/$d/QcomPkg/Drivers/$x" uefi/Binaries/uke/QcomPkg/Drivers/
-                done
-                overlaid="$d"
-                break
-              fi
-            done
-            if [ -z "$overlaid" ]; then
-              echo "::error::no Xhci overlay source found (tried annibale, pagani)"; exit 1
-            fi
-            echo "STOPGAP: muyu tree + Xhci overlay from '$overlaid' (build-only; NOT a boot candidate)"
+            echo "STOPGAP: muyu tree (build-only; NOT a boot candidate)"
           fi
+
+          # XhciDxe + XhciPciEmulationDxe are genuinely ABSENT from stock uke
+          # firmware (proved by the extraction wave: 114/116 refs, zero Xhci
+          # strings in 7 MB of decompressed FVs). Overlay them from a sibling
+          # device that ships them, in BOTH real-binary and stopgap paths.
+          db="$RUNNER_TEMP/Device-Binaries"
+          if [ ! -d "$db" ]; then
+            git clone --depth 1 https://github.com/Project-Silicium/Device-Binaries.git "$db"
+          fi
+          overlaid=""
+          for d in annibale pagani; do
+            if [ -d "$db/$d/QcomPkg/Drivers/XhciDxe" ]; then
+              for x in XhciDxe XhciPciEmulationDxe; do
+                cp -a "$db/$d/QcomPkg/Drivers/$x" uefi/Binaries/uke/QcomPkg/Drivers/
+              done
+              overlaid="$d"
+              break
+            fi
+          done
+          if [ -z "$overlaid" ]; then
+            echo "::error::no Xhci overlay source found (tried annibale, pagani)"; exit 1
+          fi
+          echo "Xhci overlay: '$overlaid' (stock uke has none)"
+
           n_inf=$(find uefi/Binaries/uke -name '*.inf' | wc -l)
-          echo "Binaries/uke provisioned: $n_inf INF files"
+          echo "Binaries/uke provisioned: $n_inf INF files (source=$source, stopgap=$stopgap)"
           echo "stopgap=$stopgap" >> "$GITHUB_OUTPUT"
 
       - name: Install UEFI build dependencies (clang/LLVM, EDK2 deps)
