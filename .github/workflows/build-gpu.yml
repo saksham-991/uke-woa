@@ -79,7 +79,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           # Runners have the SDK but not the WDK kernel headers (ntifs.h etc).
           # Reuse MuxYang's pinned WDK NuGet (10.0.26100.6584, SHA-256 verified).
-          python scripts/fetch_wdk_nuget.py --dest "$env:RUNNER_TEMP\uke-wdk"
+          python woa-self/scripts/fetch_wdk_nuget.py --dest "$env:RUNNER_TEMP\uke-wdk"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem "$env:RUNNER_TEMP\uke-wdk" -Directory | ForEach-Object { $_.Name }
 
@@ -91,7 +91,7 @@ jobs:
           # + wdf libs + the SDK's rc.exe. Runners have the SDK, the NuGet has
           # the WDK: union them, then export the paths the build step needs.
           $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10'
-          $out = python scripts/merge_wdk_into_kits.py --wdk-root "$env:RUNNER_TEMP\uke-wdk" --kits-root $kits
+          $out = python woa-self/scripts/merge_wdk_into_kits.py --wdk-root "$env:RUNNER_TEMP\uke-wdk" --kits-root $kits
           $out | Write-Host
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $kitsRoot = ($out | Select-String -Pattern '^GPU_KITS_ROOT=').ToString().Substring(14)

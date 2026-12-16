@@ -54,6 +54,7 @@ jobs:
           persist-credentials: false
 
       - name: Patch uke-ufs write window for the 128 GB unit
+        shell: bash
         run: |
           set -euo pipefail
           # Upstream hard-codes the 256 GB "sheng" window (32455424..61949946),
