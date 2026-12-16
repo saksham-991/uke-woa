@@ -601,8 +601,13 @@ def verify_image(data: bytes, path: str = "<memory>", max_size=None,
     if "dtb" in scan:
         fdt = scan["dtb"]["fdt"]
         if fdt and fdt[0]["offset"] == 0:
-            add("dtb", "PASS",
-                f"FDT at offset 0, totalsize={fdt[0]['totalsize']}")
+            if fdt[0]["totalsize"] == hdr["dtb_size"]:
+                add("dtb", "PASS",
+                    f"FDT at offset 0, totalsize={fdt[0]['totalsize']}")
+            else:
+                add("dtb", "WARN",
+                    f"FDT at offset 0 but totalsize={fdt[0]['totalsize']} "
+                    f"!= dtb_size={hdr['dtb_size']}")
         elif fdt:
             add("dtb", "WARN",
                 f"FDT magic at offset {fdt[0]['offset']} (not at payload start)")
@@ -610,11 +615,18 @@ def verify_image(data: bytes, path: str = "<memory>", max_size=None,
             add("dtb", "FAIL", "dtb payload has no FDT magic")
     elif version >= 3:
         kernel_fdt = scan.get("kernel", {}).get("fdt", [])
-        if kernel_fdt:
+        exact = [hit for hit in kernel_fdt
+                 if hit["offset"] + hit["totalsize"] == hdr["kernel_size"]]
+        if exact:
+            hit = exact[-1]
             add("dtb", "PASS",
-                "FDT appended to kernel payload at offset "
-                f"{kernel_fdt[0]['offset']} "
-                f"(totalsize={kernel_fdt[0]['totalsize']})")
+                f"FDT appended to kernel payload at offset {hit['offset']} "
+                f"(totalsize={hit['totalsize']}, ends at kernel_size)")
+        elif kernel_fdt:
+            hit = kernel_fdt[-1]
+            add("dtb", "WARN",
+                f"FDT at offset {hit['offset']} (totalsize={hit['totalsize']}) "
+                f"does not end at kernel_size={hdr['kernel_size']}")
         else:
             add("dtb", "INFO",
                 f"no dtb section in a v{version} header and no FDT found in "
