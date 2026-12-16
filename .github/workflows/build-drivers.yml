@@ -95,6 +95,44 @@ jobs:
           Write-Host "collected $($files.Count) package files"
           Get-Content (Join-Path $pkgDir 'SHA256SUMS')
 
+      - name: Test-sign SYS/CAT with ephemeral self-signed cert
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Ephemeral CodeSigning cert (test signing ONLY, valid 2 years).
+          # The user imports uke-woa-test-signer.pfx into the device's
+          # ROOT + TrustedPublisher stores and enables testsigning (their
+          # docs/build.md policy: no project keys are ever distributed --
+          # this cert is generated fresh in every run).
+          $pkgDir = "$env:RUNNER_TEMP\uke-ci-artifacts\packages"
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert `
+            -Subject 'CN=uke-woa-test' -KeyUsage DigitalSignature `
+            -FriendlyName 'uke-woa ephemeral test signer' `
+            -CertStoreLocation 'Cert:\CurrentUser\My' `
+            -NotAfter (Get-Date).AddYears(2)
+          $pfxPath = Join-Path $pkgDir 'uke-woa-test-signer.pfx'
+          $pfxPwd = ConvertTo-SecureString -String 'uke-woa-test' -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath $pfxPath -Password $pfxPwd | Out-Null
+          Write-Host "cert thumbprint: $($cert.Thumbprint)"
+          $signtool = @(Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue) +
+                       @(Get-ChildItem "$env:RUNNER_TEMP\uke-wdk-26100-6584" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue) |
+            Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
+          if (-not $signtool) { throw 'signtool.exe not found (system Kits + fetched WDK searched)' }
+          Write-Host "signtool: $($signtool.FullName)"
+          $targets = Get-ChildItem $pkgDir -File | Where-Object { $_.Extension -in '.sys', '.cat' }
+          foreach ($f in $targets) {
+            & $signtool.FullName sign /fd SHA256 /f $pfxPath /p 'uke-woa-test' `
+              /tr http://timestamp.digicert.com /td SHA256 $f.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed on $($f.Name)" }
+          }
+          Write-Host "signed $($targets.Count) binaries"
+          # regenerate SHA256SUMS (contents changed by signing)
+          $sums = Get-ChildItem $pkgDir -File | Sort-Object Name | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+          }
+          Set-Content -Path (Join-Path $pkgDir 'SHA256SUMS') -Value ($sums -join "`n")
+          Get-Content (Join-Path $pkgDir 'SHA256SUMS')
+
       - name: Upload driver packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
