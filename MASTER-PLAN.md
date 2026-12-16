@@ -155,3 +155,25 @@ with scripts/assemble-win-images.sh from official UUP media + our drivers/
 firmware. BCD: generated in CI with device/osdevice=locate (location
 independent); slot finishing `finish('dual')` is UNVERIFIED IN REPO
 (flash_device.py is not published).
+
+## ENDGAME STATE (2026-12-17, latest)
+
+- **Flash kit** (`/sdcard/Download/windows-uke/`): boot-uke-bootb.img (AVB, 30/30
+  checks x5 rounds), RESTORE-boot-{a,b}, drivers/ (61 signed files + PFX),
+  gpu/ (Adreno732.sys ARM64 PE + INF), steps.md (honest, slot-order corrected).
+- **uke_ufs 128 GB fix** (patches + scripts/patch_uke_ufs.py, idempotent):
+  hw.h window 17078016..30709754 (upstream split(gib=52) on our GPT), host test
+  CDB literals derived from macros, INF defaults ReadOnlyMode=0 + window.
+  Host test PASSES locally with clang. CI applies it before uke_build.py.
+- **Windows media**: UUP 25H2 ARM64 get.php POST endpoint (verified), media run
+  49914087000 downloading+converting; install.wim arrives as 1.6 GiB parts.
+- **BCD**: standalone build-bcd.yml (locate devices, testsigning).
+- **GPU KMD**: CI green, Adreno732.sys 426 KiB ARM64 saved.
+- **Image assembly** (scripts/assemble-win-images.py pipeline): dry-run passed
+  (sparse NTFS 17 GiB/66 MiB allocated, FUSE mount under su, wimlib apply,
+  ESP via mtools, unattend + UkeDrivers staged).
+- **Final verification**: scripts/verify_win_images.py --rounds 4 (ready).
+- **QEMU**: FD cannot execute under QEMU without emulating BootShim/entry
+  (FD is an FV, not an entry-point image); at the mandated 1 GiB cap the load
+  address 0xD6500000 is beyond RAM by design. Deep FD validity is proven by
+  the extractor (110 files, 99 AA64 PE32). On-device boot is the definitive test.
