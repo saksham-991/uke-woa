@@ -60,59 +60,83 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Overlay optional firmware blobs (never committed)
-        if: "inputs.firmware_artifact_name != ''"
+      - name: Checkout this repo (extraction scripts)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: woa-self
+          fetch-depth: 1
+          persist-credentials: false
+
+      # Priority order for Binaries/uke (never committed; runner-local only):
+      #   1. REAL uke binaries: firmware artifact contains uefi_a.img -> run
+      #      scripts/extract_uefi_binaries.py (the licensing-correct path per
+      #      README.uke.md: extract from the user's own stock firmware).
+      #   2. Pre-extracted tree shipped in the firmware artifact.
+      #   3. Legacy flat blob overlay.
+      #   4. Stopgap (no firmware supplied): Device-Binaries muyu (SM8635
+      #      sibling) tree + Xhci overlay from annibale/pagani. Binary-wrapper
+      #      INFs compile nothing, so this proves the FD build pipeline
+      #      end-to-end -- it is NOT a boot candidate (muyu is Windows-boot X).
+      - name: Provision Binaries/uke (extract > tree > flat > stopgap)
+        id: provision
         env:
           GH_TOKEN: ${{ github.token }}
           FW_ARTIFACT: ${{ inputs.firmware_artifact_name }}
           FW_RUN_ID: ${{ inputs.firmware_run_id }}
         run: |
           set -euo pipefail
-          if [ -z "$FW_RUN_ID" ]; then
-            echo "::error::firmware_run_id is required when firmware_artifact_name is set"; exit 1
-          fi
-          dst="$RUNNER_TEMP/firmware"
-          mkdir -p "$dst"
-          gh run download "$FW_RUN_ID" --repo "$GITHUB_REPOSITORY" -n "$FW_ARTIFACT" -D "$dst"
-          if [ -z "$(find "$dst" -type f -print -quit)" ]; then
-            echo "::error::Firmware artifact '$FW_ARTIFACT' is empty"; exit 1
-          fi
           mkdir -p uefi/Binaries/uke
-          find "$dst" -type f -exec cp -v {} uefi/Binaries/uke/ \;
-          ( cd uefi/Binaries/uke && find . -type f -print0 | sort -z | xargs -0 sha256sum > "$dst/SHA256SUMS" )
-          echo "Overlaid firmware blobs into uefi/Binaries/uke (runner only, never committed)."
-
-      - name: Assemble Binaries/uke stopgap (muyu tree + Xhci overlay)
-        if: "inputs.firmware_artifact_name == ''"
-        run: |
-          set -euo pipefail
-          # Binaries/uke is never committed upstream: the uke developers place it
-          # by hand inside the submodule working dir (untracked; Allenwdk's pin
-          # fd04e74 is a plain Device-Binaries commit with no uke/ tree). Until we
-          # extract the REAL tree from the device's own uefi_a firmware, use the
-          # Device-Binaries muyu (SM8635 sibling) tree + Xhci overlay as a BUILD
-          # stopgap. Binary-wrapper INFs compile nothing, so this proves the FD
-          # build pipeline end-to-end, NOT runtime correctness on SM7675.
-          db="$RUNNER_TEMP/Device-Binaries"
-          git clone --depth 1 https://github.com/Project-Silicium/Device-Binaries.git "$db"
-          mkdir -p uefi/Binaries/uke
-          cp -a "$db/muyu/." uefi/Binaries/uke/
-          overlaid=""
-          for d in annibale pagani; do
-            if [ -d "$db/$d/QcomPkg/Drivers/XhciDxe" ]; then
-              for x in XhciDxe XhciPciEmulationDxe; do
-                cp -a "$db/$d/QcomPkg/Drivers/$x" uefi/Binaries/uke/QcomPkg/Drivers/
-              done
-              overlaid="$d"
-              break
+          stopgap=false
+          if [ -n "$FW_ARTIFACT" ]; then
+            if [ -z "$FW_RUN_ID" ]; then
+              echo "::error::firmware_run_id is required when firmware_artifact_name is set"; exit 1
             fi
-          done
-          if [ -z "$overlaid" ]; then
-            echo "::error::no Xhci overlay source found (tried annibale, pagani)"; exit 1
+            dst="$RUNNER_TEMP/firmware"
+            mkdir -p "$dst"
+            gh run download "$FW_RUN_ID" --repo "$GITHUB_REPOSITORY" -n "$FW_ARTIFACT" -D "$dst"
+            if [ -z "$(find "$dst" -type f -print -quit)" ]; then
+              echo "::error::Firmware artifact '$FW_ARTIFACT' is empty"; exit 1
+            fi
+            if [ -f "$dst/uefi_a.img" ]; then
+              echo "Real uke firmware present -- running extractor"
+              if python3 woa-self/scripts/extract_uefi_binaries.py --input "$dst/uefi_a.img" --out-dir uefi/Binaries/uke; then
+                echo "Extraction succeeded -- using REAL uke binaries"
+              else
+                echo "::warning::extraction failed -- falling back to muyu stopgap"
+                rm -rf uefi/Binaries/uke; mkdir -p uefi/Binaries/uke; stopgap=true
+              fi
+            elif [ -d "$dst/Binaries/uke" ]; then
+              echo "Pre-extracted tree in artifact -- using as-is"
+              cp -a "$dst/Binaries/uke/." uefi/Binaries/uke/
+            else
+              echo "Legacy flat blob overlay (no uefi_a.img, no tree)"
+              find "$dst" -type f -exec cp -v {} uefi/Binaries/uke/ \;
+            fi
+          else
+            stopgap=true
+          fi
+          if [ "$stopgap" = "true" ]; then
+            db="$RUNNER_TEMP/Device-Binaries"
+            git clone --depth 1 https://github.com/Project-Silicium/Device-Binaries.git "$db"
+            cp -a "$db/muyu/." uefi/Binaries/uke/
+            overlaid=""
+            for d in annibale pagani; do
+              if [ -d "$db/$d/QcomPkg/Drivers/XhciDxe" ]; then
+                for x in XhciDxe XhciPciEmulationDxe; do
+                  cp -a "$db/$d/QcomPkg/Drivers/$x" uefi/Binaries/uke/QcomPkg/Drivers/
+                done
+                overlaid="$d"
+                break
+              fi
+            done
+            if [ -z "$overlaid" ]; then
+              echo "::error::no Xhci overlay source found (tried annibale, pagani)"; exit 1
+            fi
+            echo "STOPGAP: muyu tree + Xhci overlay from '$overlaid' (build-only; NOT a boot candidate)"
           fi
           n_inf=$(find uefi/Binaries/uke -name '*.inf' | wc -l)
-          n_raw=$(find uefi/Binaries/uke/RawFiles -type f 2>/dev/null | wc -l)
-          echo "Binaries/uke assembled: muyu tree + Xhci overlay from '$overlaid' ($n_inf INFs, $n_raw RawFiles)"
+          echo "Binaries/uke provisioned: $n_inf INF files"
+          echo "stopgap=$stopgap" >> "$GITHUB_OUTPUT"
 
       - name: Install UEFI build dependencies (clang/LLVM, EDK2 deps)
         run: |
