@@ -1,7 +1,0 @@
-uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0
-Filesystem       Size Used Avail Use% Mounted on
-/dev/block/dm-43 106G  72G   33G  69% /system/etc/idc/Vendor_15d9_Product_00a3.idc
-/dev/fuse        106G  72G   33G  69% /storage/emulated
-drwxrwx--x 477 system   system   57344 2026-12-16 12:23 /data/data
-dr-xr-x---   4 media_rw media_rw  3452 2025-10-30 20:14 /data/media
-drwxrws---  19 media_rw media_rw  3452 2026-12-16 23:01 /data/media/0

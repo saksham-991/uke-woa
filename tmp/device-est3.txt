@@ -1,7 +1,0 @@
-19040878	/data/media/0/Download
-121647	/data/media/0/DCIM
-42726	/data/media/0/Android
-23147	/data/media/0/Pictures
-175	/data/media/0/Movies
-11	/data/media/0/Music
-4	/data/media/0/npu-models

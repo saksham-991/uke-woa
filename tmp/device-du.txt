@@ -1,7 +1,0 @@
-18G	/data/media
-18G	/data/media/0
-33G	/data/data
-33G	/data/user/0
---
-Filesystem       Size Used Avail Use% Mounted on
-/dev/block/dm-43 106G  72G   33G  69% /system/etc/idc/Vendor_15d9_Product_00a3.idc

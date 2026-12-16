@@ -1,1 +1,0 @@
-ERROR: blob too short for declared entries: need 12288 bytes, have 8192; dump more (e.g. bs=1M count=1 at 4096-byte sectors)

@@ -1,5 +1,0 @@
-userdata(new) start_B=12129927168 start_MiB=11568.000 end_excl_B=90890567680 sectors=19228672 getsz512=153829376
-esp start_B=90890567680 start_MiB=86680.000 end_excl_B=91427438592 sectors=131072 getsz512=1048576
-win start_B=91427438592 start_MiB=87192.000 end_excl_B=125787156480 sectors=8388603 getsz512=67108824
-userdata(old) start_B=12129927168 start_MiB=11568.000 end_excl_B=125787156480 sectors=27748347 getsz512=221986776
-device_last_lba 30709759 total_B 125787176960
