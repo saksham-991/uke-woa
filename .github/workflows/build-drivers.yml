@@ -107,11 +107,21 @@ jobs:
             $roots = @("${env:ProgramFiles}\Microsoft Visual Studio", "${env:ProgramFiles(x86)}\Microsoft Visual Studio")
             $found = @()
             foreach ($root in $roots) {
-              if (Test-Path $root) {
-                $found += Get-ChildItem -Path "$root\*\VC\Tools\MSVC\*\bin\Hostx64\arm64\cl.exe" -ErrorAction SilentlyContinue
+              if (-not (Test-Path $root)) { continue }
+              # VS layout: <root>\<year>\<edition>\VC\Tools\MSVC\<ver>\bin\Hostx64\arm64\cl.exe
+              # The edition level (Enterprise/Professional/Community/BuildTools) was missing
+              # from the original glob, so installed ARM64 toolsets were never found.
+              # Enumerate MSVC toolset dirs across both layouts, then test the arm64 cl.exe.
+              $msvcDirs = @(
+                Get-ChildItem -Path "$root\*\*\VC\Tools\MSVC" -Directory -ErrorAction SilentlyContinue
+                Get-ChildItem -Path "$root\*\VC\Tools\MSVC"    -Directory -ErrorAction SilentlyContinue
+              )
+              foreach ($msvc in $msvcDirs) {
+                $exe = Join-Path $msvc.FullName "bin\Hostx64\arm64\cl.exe"
+                if (Test-Path $exe) { $found += Get-Item $exe }
               }
             }
-            return @($found | Sort-Object FullName -Descending)
+            return @($found | Sort-Object FullName -Descending -Unique)
           }
 
           $candidates = Find-Arm64Cl
@@ -133,6 +143,17 @@ jobs:
             $cl = Find-Arm64Cl | Select-Object -First 1
           }
           if (-not $cl) {
+            Write-Host '::group::Diagnostics: Visual Studio layout'
+            foreach ($root in @("${env:ProgramFiles}\Microsoft Visual Studio", "${env:ProgramFiles(x86)}\Microsoft Visual Studio")) {
+              if (Test-Path $root) {
+                Write-Host "ROOT: $root"
+                Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+                  Write-Host "  $($_.Name)"
+                  Get-ChildItem -Path $_.FullName -Directory -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    $($_.Name)" }
+                }
+              }
+            }
+            Write-Host '::endgroup::'
             throw "::error::ARM64 MSVC cross compiler not found; install 'Microsoft.VisualStudio.Component.VC.Tools.ARM64'"
           }
           $msvc = $cl.Directory.Parent.Parent.Parent.FullName   # ...\VC\Tools\MSVC\<ver>

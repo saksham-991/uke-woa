@@ -20,8 +20,9 @@ fi
 echo "Loading FD at $base"
 out=$(mktemp)
 set +e
+# User mandate: single core (X4-class), 1 GiB memory cap.
 timeout "$secs" qemu-system-aarch64 \
-  -M virt -cpu cortex-a72 -smp 1 -m 2048 \
+  -M virt -cpu cortex-a72 -smp 1 -m 1024 \
   -device loader,file="$fd",addr="$base",force-raw=on \
   -no-reboot -nographic 2>&1 | tee "$out" >/dev/null
 set -e

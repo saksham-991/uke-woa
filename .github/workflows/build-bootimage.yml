@@ -97,6 +97,27 @@ jobs:
             || python3 -m pip install --break-system-packages -r uefi/pip-requirements.txt
           python3 -m pip freeze > "$RUNNER_TEMP/uefi-pip-freeze.txt"
 
+      - name: Neutralize mu_nasm ext_dep (fall back to system nasm)
+        run: |
+          set -euo pipefail
+          # The SDE --update step fetches mu_nasm@20016.1.1 from Project Mu's Azure
+          # DevOps feed, which fails deterministically on GitHub-hosted runners.
+          # System nasm (installed above) is on PATH and sufficient for the uke build,
+          # so remove the ext_dep descriptor so the SDE skips the mu_nasm fetch.
+          f="uefi/Mu_Basecore/BaseTools/Bin/nasm_ext_dep.yaml"
+          if [ -f "$f" ]; then
+            echo "Removing $f (SDE would fetch mu_nasm from Azure DevOps, which fails on runners)"
+            rm -v "$f"
+          else
+            echo "::warning::$f not found; searching for nasm ext_dep descriptors"
+            find uefi -name 'nasm*ext_dep*.yaml' -print -delete 2>/dev/null || true
+          fi
+          if command -v nasm >/dev/null 2>&1; then
+            echo "system nasm on PATH:"; nasm -v | head -1
+          else
+            echo "::error::nasm not found on PATH after neutralizing mu_nasm ext_dep"; exit 1
+          fi
+
       - name: Build UEFI FD
         env:
           CLANGPDB_AARCH64_PREFIX: aarch64-linux-gnu-
