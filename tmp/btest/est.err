@@ -1,0 +1,13 @@
+WARNING: non-root test mode (ALLOW_NONROOT_TEST=1); never use on the tablet
+== backup-userdata: mode=estimate gzip=0 sources: /data/data/com.termux/files/home/woa-work/tmp/btest/src/data/media /data/data/com.termux/files/home/woa-work/tmp/btest/src/data/data
+  /data/data/com.termux/files/home/woa-work/tmp/btest/src/data/media : 15 KiB, 1 files
+  /data/data/com.termux/files/home/woa-work/tmp/btest/src/data/data : 122 KiB, 3 files
+ESTIMATE raw:      137 KiB (140288 bytes), 4 files
+ESTIMATE excluded volatile caches (measured): 8 KiB
+ESTIMATE archive payload (uncompressed, excl. tar headers):
+  129 KiB (132096 bytes, ~4 files minus cache files)
+  tar adds 512 B header/dir overhead per member; plan free space
+  on the PC (stream mode) accordingly. Live-system files may
+  change during the run; counts are estimates, not a manifest.
+Estimate only -- nothing written. To back up for real prefer:
+  adb exec-out su -c 'sh backup-userdata.sh --stream' | tee userdata-backup.tar | sha256sum > userdata-backup.tar.sha256

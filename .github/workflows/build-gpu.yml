@@ -61,12 +61,45 @@ jobs:
           Get-ChildItem "$kits\Include" -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }
           Get-ChildItem "$kits\Lib" -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }
 
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Fetch pinned WDK NuGet (SHA-256 verified)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Runners have the SDK but not the WDK kernel headers (ntifs.h etc).
+          # Reuse MuxYang's pinned WDK NuGet (10.0.26100.6584, SHA-256 verified).
+          python scripts/fetch_wdk_nuget.py --dest "$env:RUNNER_TEMP\uke-wdk"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem "$env:RUNNER_TEMP\uke-wdk" -Directory | ForEach-Object { $_.Name }
+
+      - name: Merge WDK into the system Windows Kits tree
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # The upstream build script needs ONE KitsRoot holding WDK km headers
+          # + wdf libs + the SDK's rc.exe. Runners have the SDK, the NuGet has
+          # the WDK: union them, then export the paths the build step needs.
+          $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10'
+          $out = python scripts/merge_wdk_into_kits.py --wdk-root "$env:RUNNER_TEMP\uke-wdk" --kits-root $kits
+          $out | Write-Host
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $kitsRoot = ($out | Select-String -Pattern '^GPU_KITS_ROOT=').ToString().Substring(14)
+          $wdkVer   = ($out | Select-String -Pattern '^GPU_WDK_VERSION=').ToString().Substring(16)
+          "GPU_KITS_ROOT=$kitsRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "GPU_WDK_VERSION=$wdkVer" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "kits=$kitsRoot version=$wdkVer"
+
       - name: Build Adreno732.sys (unsigned)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           Set-Location adreno732
-          powershell -ExecutionPolicy Bypass -File scripts/build_kmd_arm64.ps1 -OutDir out
+          powershell -ExecutionPolicy Bypass -File scripts/build_kmd_arm64.ps1 `
+            -OutDir out -KitsRoot "$env:GPU_KITS_ROOT" -WdkVersion "$env:GPU_WDK_VERSION"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem out -File | ForEach-Object { '{0}  {1} bytes' -f $_.Name, $_.Length }
 

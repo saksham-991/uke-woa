@@ -1,0 +1,34 @@
+R1 boot image structure
+  PASS  magic ANDROID!
+  PASS  header_version == 4
+  PASS  reserved region zeroed (v4 layout)
+  PASS  kernel_size sane 0<k<16MiB (UEFI payload gate)  [2,166,086 B]
+  PASS  kernel begins at fixed v4 offset 4096 with gzip magic
+  PASS  ramdisk present  [5 B]
+R2 payload decomposition (kernel == gzip(BootShim||FD) || DTB)
+  PASS  gzip stream decompresses cleanly  [3,145,840 B payload]
+  PASS  decompressed == BootShim||FD (byte-exact)
+  PASS  FD size == uke.toml 0x300000  [3,145,728 B]
+  PASS  DTB present after gzip stream  [979,584 B]
+  PASS  DTB totalsize consistent  [979,584 B]
+R3 firmware validity (extractor deep-parse of the built FD)
+  PASS  extractor deep-parses built FD (FV+LZMA)  [written: 106/files]
+  PASS  PE32 modules recovered from FD  [99 modules]
+  PASS  machine type AArch64 (0xAA64) on sampled modules  [25/25]
+R4 AVB cryptographic verification
+  PASS  image is exactly 96 MiB  [100,663,296 B]
+  PASS  AVBf footer at last 64 bytes
+  PASS  footer original size == boot.img size  [2,179,072 B]
+  PASS  vbmeta AVB0 magic
+  PASS  algorithm SHA256_RSA2048
+  PASS  vbmeta SHA-256 over header+aux
+  PASS  RSA-2048 PKCS#1 v1.5 signature valid
+  PASS  boot data SHA-256 present in descriptors
+  PASS  rollback_index == 0 (unlocked-BL safe)
+R5 deployment safety
+  PASS  kit copy == workspace original (sha256)
+  PASS  RESTORE-boot-a-android-stock.img: valid ANDROID! boot image, kernel 33 MiB
+  PASS  RESTORE-boot-b-android-stock.img: valid ANDROID! boot image, kernel 33 MiB
+  PASS  kit dir contents
+
+==== RESULT: 27 passed, 0 failed ====

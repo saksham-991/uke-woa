@@ -1,0 +1,61 @@
+; SPDX-License-Identifier: MIT
+;
+; uke_backlight.inf
+; Clean-room Dual KTZ8866 I2C Backlight Driver for Xiaomi Pad 7 (xiaomi-uke)
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ProviderName%
+DriverVer   = 12/14/2026,1.0.0.7
+CatalogFile = uke_backlight.cat
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,
+
+[SourceDisksFiles]
+uke_backlight.sys = 1
+
+[ControlFlags]
+ExcludeFromSelect = *
+
+[Manufacturer]
+%ManufacturerName% = UkeBkltModels,NTarm64.10.0...16299
+
+[UkeBkltModels.NTarm64.10.0...16299]
+%UkeBklt.DeviceDesc% = UkeBklt_Inst, ACPI\UKEL0001
+
+[UkeBklt_Inst.NT]
+CopyFiles = UkeBklt_CopyFiles
+
+[UkeBklt_CopyFiles]
+uke_backlight.sys,,,0x00000100
+
+[UkeBklt_Inst.NT.Services]
+AddService = uke_backlight, 0x00000002, UkeBklt_Service_Inst
+
+[UkeBklt_Service_Inst]
+DisplayName    = %UkeBklt.ServiceDesc%
+ServiceType    = 1 ; SERVICE_KERNEL_DRIVER
+StartType      = 3 ; SERVICE_DEMAND_START
+ErrorControl   = 1 ; SERVICE_ERROR_NORMAL
+ServiceBinary  = %13%\uke_backlight.sys
+
+[UkeBklt_Inst.NT.Wdf]
+KmdfService = uke_backlight, UkeBklt_WdfSect
+
+[UkeBklt_WdfSect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+ProviderName        = "UKE WoA Project"
+ManufacturerName    = "Xiaomi-UKE Community"
+DiskName            = "UKE Dual KTZ8866 Backlight Driver Disk"
+UkeBklt.DeviceDesc  = "UKE Dual KTZ8866 I2C Backlight Controller"
+UkeBklt.ServiceDesc = "UKE Dual KTZ8866 I2C Backlight Driver"

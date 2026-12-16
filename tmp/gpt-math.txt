@@ -1,0 +1,9 @@
+userdata type 1b81e7e6-f50d-419b-a739-2aeef8da3335 unique ddb09291-fe2c-35ad-4bff-7d8ec864c8ce attrs 0x0
+userdata 2961408 30709754 27748347 105.85154342651367
+raw new_last 22190074
+esp_first 22190080 pad 5 mod 0
+userdata_new 2961408..22190079 sectors=19228672 GiB=73.352
+esp 22190080..22321151 sectors=131072 MiB=512.0
+win 22321152..30709754 sectors=8388603 MiB=32767.980 GiB=32.0000 extra_vs_32GiB_sectors=-5
+align checks 0 0 0 255 255
+MiB offsets userdata_start_MiB 11568.0 esp_start_MiB 86680.0 win_start_MiB 87192.0 win_end_MiB_excl 30709755

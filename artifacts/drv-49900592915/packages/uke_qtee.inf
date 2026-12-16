@@ -1,0 +1,65 @@
+; SPDX-License-Identifier: MIT
+;
+; uke_qtee.inf
+; Xiaomi Pad 7 (SM7675 / xiaomi-uke) Standalone QTEE / Mink SMCInvoke Transport Driver (KMDF 1.33)
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = uke_qtee.cat
+DriverVer   = 12/12/2026,1.0.0.6
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+uke_qtee.sys = 1,,
+
+[Manufacturer]
+%ManufacturerName% = Standard,NTARM64.10.0...16299
+
+[Standard.NTARM64.10.0...16299]
+%UkeQtee.DeviceDesc% = UkeQtee_Inst, ACPI\UKEQTEE0
+%UkeQtee.DeviceDesc% = UkeQtee_Inst, ROOT\UKE_QTEE
+
+[UkeQtee_Inst.NT]
+CopyFiles = UkeQtee_CopyFiles
+
+[UkeQtee_CopyFiles]
+uke_qtee.sys
+
+[UkeQtee_Inst.NT.HW]
+AddReg = UkeQtee_Security_AddReg
+
+[UkeQtee_Security_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[UkeQtee_Inst.NT.Services]
+AddService = uke_qtee,%SPSVCINST_ASSOCSERVICE%,UkeQtee_Service_Inst
+
+[UkeQtee_Service_Inst]
+DisplayName    = %UkeQtee.SVCDESC%
+ServiceType    = 1
+StartType      = 3 ; SERVICE_DEMAND_START (PnP auto-starts ROOT\UKE_QTEE after SystemRoot mounts)
+ErrorControl   = 1
+ServiceBinary  = %13%\uke_qtee.sys
+
+[UkeQtee_Inst.NT.Wdf]
+KmdfService = uke_qtee, UkeQtee_WdfSect
+
+[UkeQtee_WdfSect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+SPSVCINST_ASSOCSERVICE = 0x00000002
+ManufacturerName       = "UKE WoA Project"
+DiskName               = "UKE SM7675 QTEE Transport Driver Installation Disk"
+UkeQtee.DeviceDesc     = "UKE SM7675 Qualcomm QTEE / Mink SMCInvoke Transport"
+UkeQtee.SVCDESC        = "UKE SM7675 QTEE Transport Service"

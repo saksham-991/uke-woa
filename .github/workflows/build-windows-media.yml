@@ -50,40 +50,49 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $url = "https://api.uupdump.net/createpackage.php?id=$env:UUP_ID" +
-                 "&type=download&aria2=0&auto=0&updates=1&cleanup=1" +
-                 "&lang=en-us&edition=professional"
-          Write-Host "request: $url"
-          $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 180
+          # Current uupdump.net endpoint: get.php POST (createpackage.php is gone).
+          $url  = "https://uupdump.net/get.php?id=$env:UUP_ID&pack=en-us&edition=professional"
+          $body = "autodl=2&updates=1&cleanup=1"   # 2 = download + convert package
+          Write-Host "request: POST $url ($body)"
           $zip = "$env:RUNNER_TEMP\uup.zip"
-          [System.IO.File]::WriteAllBytes($zip, $r.Content)
-          if ((Get-Item $zip).Length -lt 4096) { throw "UUP package too small; API returned an error" }
+          Invoke-WebRequest -Uri $url -Method Post -Body $body `
+            -ContentType 'application/x-www-form-urlencoded' `
+            -UseBasicParsing -TimeoutSec 180 -OutFile $zip
+          $bytes = [System.IO.File]::ReadAllBytes($zip)
+          if ($bytes.Length -lt 4096 -or $bytes[0] -ne 0x50 -or $bytes[1] -ne 0x4B) {
+            throw "UUP package invalid (len=$($bytes.Length)); API returned an error, not a zip"
+          }
           Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\uup" -Force
           Get-ChildItem "$env:RUNNER_TEMP\uup" | Select-Object Name, Length
-          $down = @(Get-ChildItem "$env:RUNNER_TEMP\uup" -Filter 'download*.cmd' -Recurse)
-          $conv = @(Get-ChildItem "$env:RUNNER_TEMP\uup" -Filter 'convert*.cmd' -Recurse)
-          if (-not $down -or -not $conv) { throw "UUP package missing download/convert scripts" }
+          $down = @(Get-ChildItem "$env:RUNNER_TEMP\uup" -Filter 'uup_download_windows.cmd' -Recurse)
+          if (-not $down) { throw "UUP package missing uup_download_windows.cmd" }
+          if (-not (Test-Path "$env:RUNNER_TEMP\uup\ConvertConfig.ini")) {
+            throw "UUP package missing ConvertConfig.ini"
+          }
           "UUP_DOWN=$($down[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "UUP_CONV=$($conv[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "UUP_DIR=$env:RUNNER_TEMP\uup"  | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Download + convert to ISO
         shell: cmd
         run: |
-          cd /d "%RUNNER_TEMP%\uup"
+          cd /d "%UUP_DIR%"
           call "%UUP_DOWN%"
           if errorlevel 1 exit /b 1
-          mkdir "%RUNNER_TEMP%\ISO"
-          call "%UUP_CONV%" "%RUNNER_TEMP%\ISO" convert
-          if errorlevel 1 exit /b 1
-          dir "%RUNNER_TEMP%\ISO"
+          dir "%UUP_DIR%"
+          dir "%UUP_DIR%\*.iso" /s /b
 
       - name: Harvest install.wim + boot EFI files
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $iso = Get-ChildItem "$env:RUNNER_TEMP\ISO" -Filter *.iso -Recurse |
+          $iso = Get-ChildItem "$env:UUP_DIR" -Filter *.iso -Recurse |
                  Sort-Object Length -Descending | Select-Object -First 1
+          if (-not $iso) {
+            $iso = Get-ChildItem "$env:RUNNER_TEMP" -Filter *.iso -Recurse |
+                   Sort-Object Length -Descending | Select-Object -First 1
+          }
           if (-not $iso) { throw "no ISO produced by UUP conversion" }
+          Write-Host "ISO: $($iso.FullName) ($($iso.Length) bytes)"
           $out = "$env:RUNNER_TEMP\out"
           New-Item -ItemType Directory -Force -Path $out | Out-Null
           $mount = "$env:RUNNER_TEMP\mount"

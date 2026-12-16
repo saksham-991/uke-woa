@@ -1,0 +1,11 @@
+[Defines]
+  INF_VERSION                = 0x00010017
+  BASE_NAME                  = SimpleTextInOutSerial
+  FILE_GUID                  = 6696936D-3637-467C-87CB-14EA8248948C
+  MODULE_TYPE                = DXE_DRIVER
+  VERSION_STRING             = 1.0
+  ENTRY_POINT                = SimpleTextInOutSerialEntry
+
+[Binaries.AARCH64]
+  DXE_DEPEX|SimpleTextInOutSerial.depex
+  PE32|SimpleTextInOutSerial.efi

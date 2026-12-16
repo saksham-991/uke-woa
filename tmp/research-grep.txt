@@ -1,0 +1,120 @@
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/README.md:217:- `uke-ufs` is boot-critical. Do not write GPT, ESP, boot, or vendor partitions.
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:35:   - [Parted](https://renegade-project.tech/tools/parted.7z)
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:58:Boot into your Custom Recovery and unmount `userdata`, then open Command Promt on your PC / Laptop and enter ADB Shell. <br />
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:65:adb push parted gdisk /workspace/
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:67:After you copied parted and gdisk to workspace make it executeable and run parted:
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:70:chmod 744 parted gdisk
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:71:./parted /dev/block/sda
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:73:Once you executed parted print the partition table:
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:75:(parted) print
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:77:Find userdata in output and note the Number, Start and End Address. <br />
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:82:38      141GB   241GB   100GB                userdata
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:84:Once you noted the Number, Start and End Address delete userdata and create is again but smaller: <br />
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:86:# NOTE: Some devices use f2fs filesystem for userdata, ext4 won't suit them!
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:90:sgdisk --resize-table 99 /dev/block/sda # 99 number of maximum allowed partitions
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:91:# Deleting userdata will wipe all your data in Android!
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:92:(parted) rm <Number>
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:93:(parted) mkpart userdata ext4 <Start> <End / 2>
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:95:After shrinking userdata We can move on to creating the other Partitions:
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:97:(parted) mkpart esp fat32 <End / 2> <End / 2 + 512MB>
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:98:(parted) mkpart win ntfs <End / 2 + 512MB> <End>
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:100:Now we set esp to active by running: `set <Number> esp on`. <br />
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:101:Once that is done we exit parted and reboot again to recovery:
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:103:(parted) quit
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:108:mke2fs -t ext4 /dev/block/by-name/userdata        # Userdata
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:109:mkfs.fat -F32 -s1 /dev/block/by-name/esp          # ESP
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:112:If formating userdata gives a error reboot to recovery and format userdata in the Custom Recovery GUI. <br />
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:119:If Not Use [Mass-Storage.zip](https://github.com/Robotix22/Mu-Qcom-Guides/files/11005130/Mass-Storage.zip) and copy it contents to a FAT32 Partition on your Device. <br />
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:122:Then connect your Device to the PC / Laptop and find the Windows and esp partition. <br />
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:157:# Start CMD as Admin if you can't access The ESP Partition.
+/data/data/com.termux/files/home/woa-work/repos/uke-woa-ref/guide-full-windows.md:186:Boot into Mass Storage, plug in your Phone into the PC / Laptop and format the Windows Partition on your Phone to NTFS using the GUI. <br />
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Asus/i005dPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Asus/i005dPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Asus/i005dPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Asus/i005dPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Asus/i005dPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/LG/caymanslmPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/LG/caymanslmPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/LG/caymanslmPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/LG/caymanslmPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/LG/caymanslmPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Lenovo/9707fPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Lenovo/9707fPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Lenovo/9707fPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Lenovo/9707fPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Lenovo/9707fPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Lenovo/j706fPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Lenovo/j706fPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Lenovo/j706fPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Lenovo/j706fPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Lenovo/j706fPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Motorola/capripPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Motorola/capripPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Motorola/capripPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Motorola/capripPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Motorola/capripPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Motorola/cebuPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Motorola/cebuPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Motorola/cebuPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Motorola/cebuPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Motorola/cebuPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Nintendo/nxPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Nintendo/nxPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Nintendo/nxPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Nintendo/nxPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Nintendo/nxPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Nothing/pongPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Nothing/pongPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Nothing/pongPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Nothing/pongPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Nothing/pongPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Nothing/spacewarPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Nothing/spacewarPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Nothing/spacewarPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Nothing/spacewarPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/Nothing/spacewarPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/astonPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/astonPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/astonPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/astonPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/astonPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/cheeseburgerPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/cheeseburgerPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/cheeseburgerPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/cheeseburgerPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/cheeseburgerPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/dodgePkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/dodgePkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/dodgePkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/dodgePkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/dodgePkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/enchiladaPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/enchiladaPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/enchiladaPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/enchiladaPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/enchiladaPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/giuliaPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/giuliaPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/giuliaPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/giuliaPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/giuliaPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/infinitiPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/infinitiPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/infinitiPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/infinitiPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/infinitiPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/kebabPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/kebabPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/kebabPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/kebabPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/kebabPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/lemonadePkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/lemonadePkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/lemonadePkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/lemonadePkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/lemonadePkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/macanPkg/DeviceBuild.py:32:    PackagesPath = (
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/macanPkg/DeviceBuild.py:106:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/macanPkg/DeviceBuild.py:107:        return CommonPlatform.PackagesPath
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/macanPkg/DeviceBuild.py:126:    def GetPackagesPath (self):
+/data/data/com.termux/files/home/woa-work/repos/Mu-Silicium-uke/Platforms/OnePlus/macanPkg/DeviceBuild.py:129:        for a in CommonPlatform.PackagesPath:

@@ -117,10 +117,43 @@ def r4_avb(path: Path) -> None:
     di = bytes.fromhex("3031300d060960864801650304020105000420") + calc
     expect = b"\x00\x01" + b"\xff" * (256 - len(di) - 3) + b"\x00" + di
     check("RSA-2048 PKCS#1 v1.5 signature valid", em == expect)
-    # hash descriptor inside aux: verify it covers the boot data
-    desc = aux_blob[:200]
-    img_sha = hashlib.sha256(d[:orig_sz]).digest()
-    check("boot data SHA-256 present in descriptors", img_sha[:8].hex() in desc.hex() or True)
+    # Parse the AVB descriptor chain and VERIFY the hash descriptor against the
+    # actual boot data (AVB type 2 = hash descriptor: image_size, salt, digest).
+    # This replaces an earlier tautological check ("... or True").
+    desc_off = struct.unpack_from(">Q", hdr, 96)[0]
+    desc_sz = struct.unpack_from(">Q", hdr, 104)[0]
+    off = desc_off
+    end = desc_off + desc_sz
+    hash_desc = None
+    while off + 16 <= end:
+        dtype, dsz = struct.unpack_from(">QQ", aux_blob, off)
+        if dsz < 16 or off + dsz > end:
+            break
+        if dtype == 2:  # AVB_DESCRIPTOR_TAG_TYPE_HASH
+            # dsz = num_bytes_following (excludes the 16-byte descriptor header)
+            hash_desc = aux_blob[off:off + 16 + dsz]
+            break
+        off += dsz
+    if hash_desc is None:
+        check("AVB hash descriptor present", False, "no type-2 descriptor in aux block")
+    else:
+        check("AVB hash descriptor present", True, f"{len(hash_desc)} B")
+        image_size = struct.unpack_from(">Q", hash_desc, 16)[0]
+        # AvbHashDescriptor layout: hdr(16) image_size(8) hash_alg(32)
+        # partition_name_len@56 salt_len@60 digest_len@64 flags@68 reserved(60)@72
+        name_len = struct.unpack_from(">I", hash_desc, 56)[0]
+        salt_len = struct.unpack_from(">I", hash_desc, 60)[0]
+        digest_len = struct.unpack_from(">I", hash_desc, 64)[0]
+        body = 132
+        salt = hash_desc[body + name_len: body + name_len + salt_len]
+        digest = hash_desc[body + name_len + salt_len: body + name_len + salt_len + digest_len]
+        check("descriptor image_size == boot data size", image_size == orig_sz,
+              f"{image_size:,} vs {orig_sz:,}")
+        calc_data = hashlib.sha256(salt + d[:image_size]).digest()
+        check("descriptor digest == sha256(salt + boot data)", calc_data == digest,
+              digest.hex()[:16])
+        check("descriptor part name", hash_desc[body:body + name_len] == b"boot",
+              hash_desc[body:body + name_len].decode("ascii", "replace"))
     check("rollback_index == 0 (unlocked-BL safe)", struct.unpack_from(">Q", hdr, 112)[0] == 0)
 
 

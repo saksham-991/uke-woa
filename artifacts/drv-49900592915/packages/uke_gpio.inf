@@ -1,0 +1,71 @@
+; SPDX-License-Identifier: MIT
+;
+; uke_gpio.inf
+; Clean-room SM7675 TLMM GPIOClx Client Driver INF for Xiaomi Pad 7 (xiaomi-uke)
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider    = %ProviderName%
+DriverVer   = 12/12/2026,1.0.0.7
+CatalogFile = uke_gpio.cat
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,
+
+[SourceDisksFiles]
+uke_gpio.sys = 1
+
+[ControlFlags]
+ExcludeFromSelect = *
+
+[Manufacturer]
+%ManufacturerName% = UkeGpioModels,NTarm64.10.0...16299
+
+[UkeGpioModels.NTarm64.10.0...16299]
+%UkeGpio.DeviceDesc% = UkeGpio_Inst, ACPI\UKEG0001
+
+[UkeGpio_Inst.NT]
+CopyFiles = UkeGpio_CopyFiles
+
+[UkeGpio_Inst.NT.HW]
+AddReg = UkeGpio_InterruptAffinity
+
+; The TLMM banks share one level-high SPI (GSIV 240). Keep it on the
+; boot processor across idle transitions. The HAL owns the distributor.
+[UkeGpio_InterruptAffinity]
+HKR, "Interrupt Management\Affinity Policy", DevicePolicy, 0x00010001, 4
+HKR, "Interrupt Management\Affinity Policy", AssignmentSetOverride, 0x00010001, 1
+
+[UkeGpio_CopyFiles]
+uke_gpio.sys,,,0x00000100
+
+[UkeGpio_Inst.NT.Services]
+AddService = uke_gpio, 0x00000002, UkeGpio_Service_Inst
+
+[UkeGpio_Service_Inst]
+DisplayName    = %UkeGpio.ServiceDesc%
+ServiceType    = 1 ; SERVICE_KERNEL_DRIVER
+StartType      = 3 ; SERVICE_DEMAND_START
+ErrorControl   = 1 ; SERVICE_ERROR_NORMAL
+ServiceBinary  = %13%\uke_gpio.sys
+Dependencies   = GPIOClx0101
+
+[UkeGpio_Inst.NT.Wdf]
+KmdfService = uke_gpio, UkeGpio_WdfSect
+
+[UkeGpio_WdfSect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+ProviderName        = "UKE WoA Project"
+ManufacturerName    = "Xiaomi-UKE Community"
+DiskName            = "UKE SM7675 TLMM GPIO Driver Disk"
+UkeGpio.DeviceDesc  = "UKE SM7675 TLMM GPIO Controller"
+UkeGpio.ServiceDesc = "UKE SM7675 TLMM GPIOClx Client Driver"

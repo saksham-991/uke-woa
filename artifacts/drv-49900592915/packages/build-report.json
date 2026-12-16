@@ -1,0 +1,1529 @@
+{
+  "schema": 1,
+  "toolchain": {
+    "msvc_version": "14.52.37025",
+    "sdk_version": "10.0.26100.0",
+    "wdk_pinned_version": "10.0.26100.6584"
+  },
+  "components": [
+    {
+      "name": "uke-ufs",
+      "dest": "drivers/uke-ufs",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 3.56,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_ufs_unsigned.sys",
+          "bytes": 47616,
+          "sha256": "5fd2f7ede24555845b4358a5e6c05700b79b136b4e1e64b62357e668908ba161"
+        },
+        {
+          "path": "out/pkg/uke_ufs.cat",
+          "bytes": 1166,
+          "sha256": "8d989e5f8b57af2b2f6104bc080887783ae442293f686dce1271a1de05b62787"
+        },
+        {
+          "path": "out/pkg/uke_ufs.inf",
+          "bytes": 2329,
+          "sha256": "a6cc903410442ae34f09c13a1aa62db358e9464ae3e26377277bf79ec66066bf"
+        },
+        {
+          "path": "out/pkg/uke_ufs.sys",
+          "bytes": 47616,
+          "sha256": "5fd2f7ede24555845b4358a5e6c05700b79b136b4e1e64b62357e668908ba161"
+        },
+        {
+          "path": "out/x64/uke_ufs_host_test.exe",
+          "bytes": 205312,
+          "sha256": "c8850b58579afe71158dedd63e920105f87d4573a51e95f7afba682569c48e66"
+        }
+      ],
+      "tail": [
+        "  \"inf2cat_passed\": true,",
+        "  \"signing\": \"unsigned\",",
+        "  \"cat_bytes\": 1166,",
+        "  \"cat_sha256\": \"8d989e5f8b57af2b2f6104bc080887783ae442293f686dce1271a1de05b62787\"",
+        "}"
+      ]
+    },
+    {
+      "name": "uke-gpio",
+      "dest": "drivers/uke-gpio",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 1.42,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_gpio_unsigned.sys",
+          "bytes": 29696,
+          "sha256": "6569f59ae7494020a8e9024c4ca95b05e3a7473689d014b040d2a32bb82ebf6d"
+        },
+        {
+          "path": "out/pkg/uke_gpio.cat",
+          "bytes": 1110,
+          "sha256": "8b43feb848d4f68336dc3cfc976f08c263467aa759352c911a4d19a5ddca5025"
+        },
+        {
+          "path": "out/pkg/uke_gpio.inf",
+          "bytes": 1858,
+          "sha256": "2a1f15cfe3f680430516e5fdc96bdb11359c26483bdf03bd78869e2a7da42880"
+        },
+        {
+          "path": "out/pkg/uke_gpio.sys",
+          "bytes": 29696,
+          "sha256": "6569f59ae7494020a8e9024c4ca95b05e3a7473689d014b040d2a32bb82ebf6d"
+        },
+        {
+          "path": "out/x64/uke_gpio_host_test.exe",
+          "bytes": 177152,
+          "sha256": "7906662d9cce5735256ba966b7606d1049a0a140f0f02ff89e8c35c7f3549484"
+        }
+      ],
+      "tail": [
+        "  \"cat_sha256\": \"8b43feb848d4f68336dc3cfc976f08c263467aa759352c911a4d19a5ddca5025\",",
+        "  \"infverif_passed\": true,",
+        "  \"inf2cat_passed\": true,",
+        "  \"signing\": \"unsigned (package ready for diagnostic test-signing on VM via osslsigncode)\"",
+        "}"
+      ]
+    },
+    {
+      "name": "uke-qup-i2c",
+      "dest": "drivers/uke-qup-i2c",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 1.39,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_qup_i2c_unsigned.sys",
+          "bytes": 52224,
+          "sha256": "12b404ad9f01339b36d853cfbd9e55f32b3fc7c3282b7d917b025c7cee278ceb"
+        },
+        {
+          "path": "out/pkg/uke_qup_i2c.cat",
+          "bytes": 1334,
+          "sha256": "4d61928579d051dd340f1ae030005cbd1545f1e692b476756ebbbe6b70803ec3"
+        },
+        {
+          "path": "out/pkg/uke_qup_i2c.inf",
+          "bytes": 2753,
+          "sha256": "a683e56a5edff0366e22d37fb763a9f0e66cfa6350a4850d0d62e6f1b98ebb07"
+        },
+        {
+          "path": "out/pkg/uke_qup_i2c.sys",
+          "bytes": 52224,
+          "sha256": "12b404ad9f01339b36d853cfbd9e55f32b3fc7c3282b7d917b025c7cee278ceb"
+        },
+        {
+          "path": "out/x64/uke_qup_i2c_host_test.exe",
+          "bytes": 179200,
+          "sha256": "1d612738be12d522dcc141ef449cc5f045e0a124d50491e47c95e64be6c167bc"
+        }
+      ],
+      "tail": [
+        "UKE_QUP_I2C_HOST_TEST=PASS (110 assertions passed)",
+        "Bind verification: {'kmdf': {'size': 88, 'major': 1, 'minor': 33, 'build': 0, 'func_count': 458}, 'spbcx': {'size': 80, 'major': 1, 'minor': 1, 'build': 0, 'func_count': 0}, 'min_ver_0x21_present': True}",
+        "Built uke_qup_i2c.sys (52224 B, sha256=12b404ad9f01339b36d853cfbd9e55f32b3fc7c3282b7d917b025c7cee278ceb)"
+      ]
+    },
+    {
+      "name": "uke-qup-spi",
+      "dest": "drivers/uke-qup-spi",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 1.31,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_qup_spi_unsigned.sys",
+          "bytes": 66560,
+          "sha256": "d4cc17f71ce82561cfd2ac069b930f9673773d2eed96bd579f29cbe4679255af"
+        },
+        {
+          "path": "out/pkg/uke_qup_spi.cat",
+          "bytes": 1134,
+          "sha256": "93ea57cf4fb39096fded73b957a0152b8d7d582edda8903312344efb45214c60"
+        },
+        {
+          "path": "out/pkg/uke_qup_spi.inf",
+          "bytes": 2155,
+          "sha256": "5c54912060b488a75a7c63da94315eefe8d5ec122baac0e2c87af8cea2b5a785"
+        },
+        {
+          "path": "out/pkg/uke_qup_spi.sys",
+          "bytes": 66560,
+          "sha256": "d4cc17f71ce82561cfd2ac069b930f9673773d2eed96bd579f29cbe4679255af"
+        },
+        {
+          "path": "out/x64/uke_qup_spi_host_test.exe",
+          "bytes": 211968,
+          "sha256": "178f79ef1f21db2fc2cfe3295cb4e3f75b365e9904b819dce015c2c90929df01"
+        }
+      ],
+      "tail": [
+        "UKE_QUP_SPI_HOST_TEST=PASS (including DMA IRQ and request lifecycle)",
+        "Bind verification: {'kmdf': {'size': 88, 'major': 1, 'minor': 33, 'build': 0, 'func_count': 458}, 'spbcx': {'size': 80, 'major': 1, 'minor': 1, 'build': 0, 'func_count': 0}, 'min_ver_0x21_present': True}",
+        "Built uke_qup_spi.sys (66560 B, sha256=d4cc17f71ce82561cfd2ac069b930f9673773d2eed96bd579f29cbe4679255af)"
+      ]
+    },
+    {
+      "name": "uke-qup-uart",
+      "dest": "drivers/uke-qup-uart",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 1.3,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_qup_uart_unsigned.sys",
+          "bytes": 48640,
+          "sha256": "b980167e2fa7fa470343fd5625b81e860ab41a43fef3d87a44807ebcae5d3ddc"
+        },
+        {
+          "path": "out/pkg/uke_qup_uart.cat",
+          "bytes": 1142,
+          "sha256": "f17e91a1c8012f6dae0593dddaaec72521f28ea620aff01533c3c321d47b6525"
+        },
+        {
+          "path": "out/pkg/uke_qup_uart.inf",
+          "bytes": 1282,
+          "sha256": "c1f22d0fde291763e549b5333413bc900527bda2c93a21dc022e37c462e1958b"
+        },
+        {
+          "path": "out/pkg/uke_qup_uart.sys",
+          "bytes": 48640,
+          "sha256": "b980167e2fa7fa470343fd5625b81e860ab41a43fef3d87a44807ebcae5d3ddc"
+        },
+        {
+          "path": "out/x64/uke_qup_uart_host_test.exe",
+          "bytes": 160768,
+          "sha256": "50b92efffaf2aee69014f00ec282203e419bda98835d2c538225c5f0f44dd9b0"
+        }
+      ],
+      "tail": [
+        "    },",
+        "    \"min_ver_0x21_present\": true",
+        "  },",
+        "  \"host_test\": \"UKE_QUP_UART_HOST_TEST=PASS (131 assertions passed)\"",
+        "}"
+      ]
+    },
+    {
+      "name": "uke-usb-phy",
+      "dest": "drivers/uke-usb-phy",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 1.05,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_usb_phy_unsigned.sys",
+          "bytes": 47104,
+          "sha256": "667e5683f283fe149cc1399ebe2fef37bd1c88245959a0b4667594878f5cae91"
+        },
+        {
+          "path": "out/pkg/uke_usb_phy.cat",
+          "bytes": 1134,
+          "sha256": "debde0e87ff84870488844e300b7c128f6bf78632da220ebb557a132e75a87c2"
+        },
+        {
+          "path": "out/pkg/uke_usb_phy.inf",
+          "bytes": 1715,
+          "sha256": "9bc8e55e49a18495650d495c417fa89303d29f4ca819291db444d49d31c710be"
+        },
+        {
+          "path": "out/pkg/uke_usb_phy.sys",
+          "bytes": 47104,
+          "sha256": "667e5683f283fe149cc1399ebe2fef37bd1c88245959a0b4667594878f5cae91"
+        },
+        {
+          "path": "out/x64/uke_usb_phy_host_test.exe",
+          "bytes": 156160,
+          "sha256": "7751fc68d5569301a2ee90876b408975ce59cdf7e707b53ae61a1a4ada70bb43"
+        }
+      ],
+      "tail": [
+        "  \"arm64_sys_sha256\": \"667e5683f283fe149cc1399ebe2fef37bd1c88245959a0b4667594878f5cae91\",",
+        "  \"inf_sha256\": \"9bc8e55e49a18495650d495c417fa89303d29f4ca819291db444d49d31c710be\",",
+        "  \"cat_bytes\": 1134,",
+        "  \"cat_sha256\": \"debde0e87ff84870488844e300b7c128f6bf78632da220ebb557a132e75a87c2\"",
+        "}"
+      ]
+    },
+    {
+      "name": "uke-spmi",
+      "dest": "drivers/uke-spmi",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 1.09,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_spmi.sys",
+          "bytes": 36352,
+          "sha256": "9e48af63e6047bd6ded77b78627dcf18b8d51db137f7ddd2e94d3d38825151b4"
+        },
+        {
+          "path": "out/pkg/uke_spmi.cat",
+          "bytes": 1110,
+          "sha256": "8cda7366b218070877972cd41205d17bd6394bcad7c4ea61d13dd2c3290cb804"
+        },
+        {
+          "path": "out/pkg/uke_spmi.inf",
+          "bytes": 1447,
+          "sha256": "87f7805283e962fa0f1a171a7c05c9777220cefe389c35ebf738bd30359ce6c7"
+        },
+        {
+          "path": "out/pkg/uke_spmi.sys",
+          "bytes": 36352,
+          "sha256": "9e48af63e6047bd6ded77b78627dcf18b8d51db137f7ddd2e94d3d38825151b4"
+        },
+        {
+          "path": "out/x64/uke_spmi_bus_host_test.exe",
+          "bytes": 146944,
+          "sha256": "a02dcc7451d0ae9fe6ac0961568f7328287829d788ca5dc5d21c6c6d45b8c13e"
+        }
+      ],
+      "tail": [
+        "UKE_SPMI_BUS_HOST_TEST=PASS (39 assertions passed)",
+        "Bind verification: {'kmdf': {'size': 88, 'major': 1, 'minor': 33, 'build': 0, 'func_count': 458}, 'min_ver_0x21_present': True, 'min_ver_value': 33}",
+        "uke_spmi.sys: 36352 B, sha256=9e48af63e6047bd6ded77b78627dcf18b8d51db137f7ddd2e94d3d38825151b4",
+        "uke_spmi.inf: 1447 B, sha256=87f7805283e962fa0f1a171a7c05c9777220cefe389c35ebf738bd30359ce6c7",
+        "uke_spmi.cat: 1110 B, sha256=8cda7366b218070877972cd41205d17bd6394bcad7c4ea61d13dd2c3290cb804"
+      ]
+    },
+    {
+      "name": "uke-spmi-buttons",
+      "dest": "drivers/uke-spmi-buttons",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 1.05,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_spmi_buttons.sys",
+          "bytes": 36864,
+          "sha256": "b19839bcfd2f2dc2971a654abce49f5fe64091ed19151f5e97f49bcc8ee28d86"
+        },
+        {
+          "path": "out/pkg/uke_spmi_buttons.cat",
+          "bytes": 1246,
+          "sha256": "3c35ad254742fa99cbdb2e786029b57f3b3a3946c5dde2415237e739d5d112e0"
+        },
+        {
+          "path": "out/pkg/uke_spmi_buttons.inf",
+          "bytes": 1669,
+          "sha256": "9348313b5af81f1f63cd6eb28c1f12d2342c188e18f9d0c1b2ba789da2378e57"
+        },
+        {
+          "path": "out/pkg/uke_spmi_buttons.sys",
+          "bytes": 36864,
+          "sha256": "b19839bcfd2f2dc2971a654abce49f5fe64091ed19151f5e97f49bcc8ee28d86"
+        },
+        {
+          "path": "out/x64/uke_spmi_buttons_host_test.exe",
+          "bytes": 166912,
+          "sha256": "ff24413282b3fc9a43a756975e86549a9ce9b3841695002648af3a36dc2bac38"
+        }
+      ],
+      "tail": [
+        "Catalog generation complete.",
+        "D:\\a\\uke-woa\\uke-woa\\uke-woa\\drivers\\uke-spmi-buttons\\out\\pkg\\uke_spmi_buttons.cat",
+        "uke_spmi_buttons.sys: 36864 B, sha256=b19839bcfd2f2dc2971a654abce49f5fe64091ed19151f5e97f49bcc8ee28d86",
+        "uke_spmi_buttons.inf: 1669 B, sha256=9348313b5af81f1f63cd6eb28c1f12d2342c188e18f9d0c1b2ba789da2378e57",
+        "uke_spmi_buttons.cat: 1246 B, sha256=3c35ad254742fa99cbdb2e786029b57f3b3a3946c5dde2415237e739d5d112e0"
+      ]
+    },
+    {
+      "name": "uke-pmic-rtc",
+      "dest": "drivers/uke-pmic-rtc",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 0.8,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_pmic_rtc.sys",
+          "bytes": 16384,
+          "sha256": "cbe6904d9284450b5fa96c858f3d63e23d75611ceac04bc92db24f5a20e06d7a"
+        },
+        {
+          "path": "out/pkg/uke_pmic_rtc.cat",
+          "bytes": 1139,
+          "sha256": "1e7f6478509e3cc44018ab7b2e04cc1dd09162ec9373cb1188da30eb928cbeb7"
+        },
+        {
+          "path": "out/pkg/uke_pmic_rtc.inf",
+          "bytes": 1346,
+          "sha256": "bf12c961c67a4ce054819b4a007399e98e00001102233eb9d2e80616d984a28c"
+        },
+        {
+          "path": "out/pkg/uke_pmic_rtc.sys",
+          "bytes": 16384,
+          "sha256": "cbe6904d9284450b5fa96c858f3d63e23d75611ceac04bc92db24f5a20e06d7a"
+        },
+        {
+          "path": "out/x64/uke_pmic_rtc_host_test.exe",
+          "bytes": 142848,
+          "sha256": "31f027e52842546310b2369fb4697c0598ee3c678716fb7b1f4f7b7f47d335ea"
+        }
+      ],
+      "tail": [
+        "UKE_PMIC_RTC_HOST_TEST=PASS (12 assertions passed)",
+        "Bind verification: {'kmdf': {'size': 88, 'major': 1, 'minor': 33, 'build': 0, 'func_count': 458}, 'min_ver_0x21_present': True, 'min_ver_value': 33}",
+        "uke_pmic_rtc.sys: 16384 B, sha256=cbe6904d9284450b5fa96c858f3d63e23d75611ceac04bc92db24f5a20e06d7a",
+        "uke_pmic_rtc.inf: 1346 B, sha256=bf12c961c67a4ce054819b4a007399e98e00001102233eb9d2e80616d984a28c",
+        "uke_pmic_rtc.cat: 1139 B, sha256=1e7f6478509e3cc44018ab7b2e04cc1dd09162ec9373cb1188da30eb928cbeb7"
+      ]
+    },
+    {
+      "name": "uke-battery",
+      "dest": "drivers/uke-battery",
+      "license": "MIT",
+      "status": "PARTIAL",
+      "ok": true,
+      "rc": 0,
+      "seconds": 1.77,
+      "artifacts": [
+        {
+          "path": "out/1.0.0.27/arm64/uke_battery.sys",
+          "bytes": 69120,
+          "sha256": "ccd3a946081aaf180da37c854192a7cfc200c1590f1cffec182028533918b858"
+        },
+        {
+          "path": "out/1.0.0.27/pkg/uke_battery.cat",
+          "bytes": 1140,
+          "sha256": "93aadf52d5b6c060255adf4950b8ca6f2263464e77344fbc70248861c2a141b8"
+        },
+        {
+          "path": "out/1.0.0.27/pkg/uke_battery.inf",
+          "bytes": 1354,
+          "sha256": "e3f209796e4ef3647f5f2a24b5aa81aa0608a1383191e5b4559fc89844082461"
+        },
+        {
+          "path": "out/1.0.0.27/pkg/uke_battery.sys",
+          "bytes": 69120,
+          "sha256": "ccd3a946081aaf180da37c854192a7cfc200c1590f1cffec182028533918b858"
+        },
+        {
+          "path": "out/1.0.0.27/x64/uke_battery_host_test.exe",
+          "bytes": 188928,
+          "sha256": "3c79e7762fea9407b9b4e35bb400fb4169073e4a11610f2b4857af883a07818e"
+        }
+      ],
+      "tail": [
+        "UKE_BATTERY_HOST_TEST=PASS (652 assertions passed)",
+        "Bind verification: {'kmdf': {'size': 88, 'major': 1, 'minor': 33, 'build': 0, 'func_count': 458}, 'min_ver_0x21_present': True, 'min_ver_value': 33}",
+        "uke_battery.sys: 69120 B, sha256=ccd3a946081aaf180da37c854192a7cfc200c1590f1cffec182028533918b858",
+        "uke_battery.inf: 1354 B, sha256=e3f209796e4ef3647f5f2a24b5aa81aa0608a1383191e5b4559fc89844082461",
+        "uke_battery.cat: 1140 B, sha256=93aadf52d5b6c060255adf4950b8ca6f2263464e77344fbc70248861c2a141b8"
+      ]
+    },
+    {
+      "name": "uke-backlight",
+      "dest": "drivers/uke-backlight",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 1.11,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_backlight_unsigned.sys",
+          "bytes": 32256,
+          "sha256": "43390447af6f2e97c3154fa9e984b35e789361f481567c2bb0af94c616510d7a"
+        },
+        {
+          "path": "out/pkg/uke_backlight.cat",
+          "bytes": 1150,
+          "sha256": "75fbb8bfb30305ddc619a1aca2e2592251fb793885b23421c956c10cca31c37f"
+        },
+        {
+          "path": "out/pkg/uke_backlight.inf",
+          "bytes": 1494,
+          "sha256": "935b3603f0a5346122f39d77cd60530c4a64ec610339b4a47538358198a83705"
+        },
+        {
+          "path": "out/pkg/uke_backlight.sys",
+          "bytes": 32256,
+          "sha256": "43390447af6f2e97c3154fa9e984b35e789361f481567c2bb0af94c616510d7a"
+        },
+        {
+          "path": "out/x64/uke_backlight_host_test.exe",
+          "bytes": 169472,
+          "sha256": "2055fab5429baa819d2f9fb41dc5dbf041343e22efc3c89a773de1a4ca5b5007"
+        }
+      ],
+      "tail": [
+        "UKE_BACKLIGHT_HOST_TEST=PASS (40 assertion blocks, 101 roundtrip levels passed)",
+        "Bind verification: {'kmdf': {'size': 88, 'major': 1, 'minor': 33, 'build': 0, 'func_count': 458}, 'min_ver_0x21_present': True}",
+        "Built uke_backlight.sys (32256 B, sha256=43390447af6f2e97c3154fa9e984b35e789361f481567c2bb0af94c616510d7a)"
+      ]
+    },
+    {
+      "name": "uke-tsens",
+      "dest": "drivers/uke-tsens",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 0.84,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_tsens.sys",
+          "bytes": 21504,
+          "sha256": "9ffee587f3a5c8b7c076dd98e181679593d8b9c319946e48a5543b33fadb440f"
+        },
+        {
+          "path": "out/pkg/uke_tsens.cat",
+          "bytes": 1118,
+          "sha256": "3db1dbda7b34fbda1a3b7643803f7c97b514bc5b331c04dab17f6675b2e4ee1f"
+        },
+        {
+          "path": "out/pkg/uke_tsens.inf",
+          "bytes": 1499,
+          "sha256": "67870dbfe351c5b92931adb0ebd91d196374bfb7959479d7abbce4e2ff5e0c32"
+        },
+        {
+          "path": "out/pkg/uke_tsens.sys",
+          "bytes": 21504,
+          "sha256": "9ffee587f3a5c8b7c076dd98e181679593d8b9c319946e48a5543b33fadb440f"
+        },
+        {
+          "path": "out/x64/uke_tsens_host_test.exe",
+          "bytes": 144896,
+          "sha256": "c1681d1dc7dbf5479a5fba2a6ae30fd4dbecf0a868c999790df602da41fe4432"
+        }
+      ],
+      "tail": [
+        "UKE_TSENS_HOST_TEST=PASS (25 assertions passed)",
+        "Bind verification: {'kmdf': {'size': 88, 'major': 1, 'minor': 33, 'build': 0, 'func_count': 458}, 'min_ver_0x21_present': True, 'min_ver_value': 33}",
+        "uke_tsens.sys: 21504 B, sha256=9ffee587f3a5c8b7c076dd98e181679593d8b9c319946e48a5543b33fadb440f",
+        "uke_tsens.inf: 1499 B, sha256=67870dbfe351c5b92931adb0ebd91d196374bfb7959479d7abbce4e2ff5e0c32",
+        "uke_tsens.cat: 1118 B, sha256=3db1dbda7b34fbda1a3b7643803f7c97b514bc5b331c04dab17f6675b2e4ee1f"
+      ]
+    },
+    {
+      "name": "uke-wpss",
+      "dest": "drivers/uke-wpss",
+      "license": "MIT",
+      "status": "PARTIAL",
+      "ok": true,
+      "rc": 0,
+      "seconds": 17.05,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_wpss.sys",
+          "bytes": 349184,
+          "sha256": "a64beb0b07aed0603be722dfe4a3a1841af8d2b2389cde48c6472512cf01c41d"
+        },
+        {
+          "path": "out/pkg/uke_wpss.cat",
+          "bytes": 1110,
+          "sha256": "e1bfd7f9e578c70af16b34025136be627bf945a1d5af8ae40ad0185b81815155"
+        },
+        {
+          "path": "out/pkg/uke_wpss.inf",
+          "bytes": 2118,
+          "sha256": "ce0db07c4f428c50018858e89686b4aef784ec5e26448fa4df8c659475fc2819"
+        },
+        {
+          "path": "out/pkg/uke_wpss.sys",
+          "bytes": 349184,
+          "sha256": "a64beb0b07aed0603be722dfe4a3a1841af8d2b2389cde48c6472512cf01c41d"
+        },
+        {
+          "path": "out/x64/uke_wpss_host_test.exe",
+          "bytes": 482304,
+          "sha256": "a01f8814a8b331ab53d7f93071cd3f9c7fbf65de1d2d22358b90718dbe4708f8"
+        }
+      ],
+      "tail": [
+        "PREPARE_HARDWARE_NO_SMC_CHECK=PASS",
+        "Bind verification: {'pe_machine': '0xAA64', 'pe_opt_magic': '0x020B', 'kmdf': {'size': 88, 'major': 1, 'minor': 33, 'build': 0, 'func_count': 458}, 'class_extensions': {'NetAdapterCx': {'major': 2, 'minor': 5, 'build': 0, 'func_count': 132}, 'WifiCx': {'major': 1, 'minor': 2, 'build': 0, 'func_count': 40}}, 'min_ver_0x21_present': True, 'min_ver_value': 33, 'smc_symbol_va': '0x140001000', 'dc_civac_symbol_va': '0x1400010A4'}",
+        "uke_wpss.sys: 349184 B, sha256=a64beb0b07aed0603be722dfe4a3a1841af8d2b2389cde48c6472512cf01c41d",
+        "uke_wpss.inf: 2118 B, sha256=ce0db07c4f428c50018858e89686b4aef784ec5e26448fa4df8c659475fc2819",
+        "uke_wpss.cat: 1110 B, sha256=e1bfd7f9e578c70af16b34025136be627bf945a1d5af8ae40ad0185b81815155"
+      ]
+    },
+    {
+      "name": "uke-bt",
+      "dest": "drivers/uke-bt",
+      "license": "MIT",
+      "status": "PARTIAL",
+      "ok": true,
+      "rc": 0,
+      "seconds": 1.34,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_bt.sys",
+          "bytes": 73728,
+          "sha256": "032731efa90d16f82a9227214cd37c4cb059a7583177513ef7b2a11ddf9c1ee5"
+        },
+        {
+          "path": "out/pkg/uke_bt.inf",
+          "bytes": 1274,
+          "sha256": "6209e93e189cf776fb4c822ff38b1f1bd4cc70608700dfeb78bda6a2ee7d8bf7"
+        },
+        {
+          "path": "out/pkg/uke_bt.sys",
+          "bytes": 73728,
+          "sha256": "032731efa90d16f82a9227214cd37c4cb059a7583177513ef7b2a11ddf9c1ee5"
+        },
+        {
+          "path": "out/x64/uke_bt_host_test.exe",
+          "bytes": 227328,
+          "sha256": "8b6d5a48b427038ce0fac8524ecb04292635883ece1b3253ffb897685b8ca3e2"
+        }
+      ],
+      "tail": [
+        "UKE_BT_HOST_TEST=PASS (457 assertions passed)",
+        "Bind verification: {'kmdf': {'size': 88, 'major': 1, 'minor': 33, 'build': 0, 'func_count': 458}, 'min_ver_0x21_present': True}",
+        "[SKIP] Inf2Cat skipped: user-supplied BT firmware blobs not present in firmware/",
+        "Built uke_bt.sys (73728 B, sha256=032731efa90d16f82a9227214cd37c4cb059a7583177513ef7b2a11ddf9c1ee5)"
+      ]
+    },
+    {
+      "name": "uke-kbd",
+      "dest": "drivers/uke-kbd",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 1.58,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_kbd_unsigned.sys",
+          "bytes": 88576,
+          "sha256": "84348034796c87bb2219b8a24ee0960c20a224a7471b3e911af820163036f432"
+        },
+        {
+          "path": "out/pkg/uke_kbd.cat",
+          "bytes": 1168,
+          "sha256": "30351d5624cf3492084151f7435c408deb548aefbd9a1191d1f2c1985ce4e5ba"
+        },
+        {
+          "path": "out/pkg/uke_kbd.inf",
+          "bytes": 1981,
+          "sha256": "da177a2b336d4373c98bf778dc6796ce48ef11fab016532ae0bc88f0123b35f0"
+        },
+        {
+          "path": "out/pkg/uke_kbd.sys",
+          "bytes": 88576,
+          "sha256": "84348034796c87bb2219b8a24ee0960c20a224a7471b3e911af820163036f432"
+        },
+        {
+          "path": "out/x64/uke_kbd_host_test.exe",
+          "bytes": 197632,
+          "sha256": "f449e41e782113b4c776c7363db1ce54c421bbdf710cc02d13eb6880965c78df"
+        }
+      ],
+      "tail": [
+        "UKE_KBD_HOST_TEST=PASS (97 assertions passed)",
+        "Bind verification: {'kmdf': {'size': 88, 'major': 1, 'minor': 33, 'build': 0, 'func_count': 458}, 'min_ver_0x21_present': True}",
+        "Built uke_kbd.sys (88576 B, sha256=84348034796c87bb2219b8a24ee0960c20a224a7471b3e911af820163036f432)"
+      ]
+    },
+    {
+      "name": "uke-ir",
+      "dest": "drivers/uke-ir",
+      "license": "MIT",
+      "status": "DEPLOYED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 0.91,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_ir.sys",
+          "bytes": 25600,
+          "sha256": "67a29a3a36ef79b00d3e88eb272622e5b19548909b23a8128bde1540ed475341"
+        },
+        {
+          "path": "out/pkg/uke_ir.cat",
+          "bytes": 1155,
+          "sha256": "c5ccf2f7919449cd1daa0b597cd5e8782679740d0ab64d008c03e2d814f2a2f2"
+        },
+        {
+          "path": "out/pkg/uke_ir.inf",
+          "bytes": 1304,
+          "sha256": "d57cd3c6d50b97f23507135cb1572714089051856231bb52f967bb777e801252"
+        },
+        {
+          "path": "out/pkg/uke_ir.sys",
+          "bytes": 25600,
+          "sha256": "67a29a3a36ef79b00d3e88eb272622e5b19548909b23a8128bde1540ed475341"
+        },
+        {
+          "path": "out/x64/uke_ir_host_test.exe",
+          "bytes": 142848,
+          "sha256": "c11fe927b252deaf21979d893a41abadbc39a2c5d66ec1afda6265e270419d48"
+        }
+      ],
+      "tail": [
+        "UKE_IR_HOST_TEST=PASS (9 assertions passed, 0 failed)",
+        "Built uke_ir.sys (25600 B, sha256=67a29a3a36ef79b00d3e88eb272622e5b19548909b23a8128bde1540ed475341)"
+      ]
+    },
+    {
+      "name": "uke-sensors",
+      "dest": "drivers/uke-sensors",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 9.89,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_sensors.dll",
+          "bytes": 670720,
+          "sha256": "49eb50a2c811f0ea9abd6d4747f4964cef6e5988e70c9c6d880dcd9154df4ccd"
+        },
+        {
+          "path": "out/unsigned-1.0.0.29/uke_sensors.cat",
+          "bytes": 1206,
+          "sha256": "1216a53787f828587ad9ef87518d4dbf02de3ef6799ea3e2bf4c7de5bd212540"
+        },
+        {
+          "path": "out/unsigned-1.0.0.29/uke_sensors.dll",
+          "bytes": 670720,
+          "sha256": "49eb50a2c811f0ea9abd6d4747f4964cef6e5988e70c9c6d880dcd9154df4ccd"
+        },
+        {
+          "path": "out/unsigned-1.0.0.29/uke_sensors.inf",
+          "bytes": 1659,
+          "sha256": "441895219c7a05c8538ec2e89fd1693cf2f56f183f2e7e148821114b98ef40d6"
+        },
+        {
+          "path": "out/x64/uke_ssc_host_test.exe",
+          "bytes": 180224,
+          "sha256": "8783f3fe2e752bab5e16cfb3a930b1b0f7753685108a67511eda42a00e873630"
+        }
+      ],
+      "tail": [
+        "UKE_SSC_HOST_TEST=PASS (90 assertions passed, 0 failed)",
+        "Built uke_sensors.dll (670720 B, sha256=49eb50a2c811f0ea9abd6d4747f4964cef6e5988e70c9c6d880dcd9154df4ccd)"
+      ]
+    },
+    {
+      "name": "uke-hall",
+      "dest": "drivers/uke-hall",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 1.08,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_hall.sys",
+          "bytes": 45056,
+          "sha256": "2d484891028a4c030bc4ba1608347ec4d3a530171b8a548256e3fd45979ce125"
+        },
+        {
+          "path": "out/pkg/uke_hall.cat",
+          "bytes": 1110,
+          "sha256": "2fdaa06dfbefa7bbc49460ba436639b3a0b0cb034746671858f773463e5d83b3"
+        },
+        {
+          "path": "out/pkg/uke_hall.inf",
+          "bytes": 1282,
+          "sha256": "53f32e33369d0007af5e81ae4f33d257fe817903dc1408af5cc948737995d2ee"
+        },
+        {
+          "path": "out/pkg/uke_hall.sys",
+          "bytes": 45056,
+          "sha256": "2d484891028a4c030bc4ba1608347ec4d3a530171b8a548256e3fd45979ce125"
+        },
+        {
+          "path": "out/x64/uke_hall_host_test.exe",
+          "bytes": 151552,
+          "sha256": "fc13aa7e14eeb53704eedd2b24a12b3aae5b592cf901e6982a885741922018fa"
+        }
+      ],
+      "tail": [
+        "Warnings:",
+        "None",
+        "",
+        "Catalog generation complete.",
+        "D:\\a\\uke-woa\\uke-woa\\uke-woa\\drivers\\uke-hall\\out\\pkg\\uke_hall.cat"
+      ]
+    },
+    {
+      "name": "uke-audio",
+      "dest": "drivers/uke-audio",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 5.86,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_audio.pdb",
+          "bytes": 1110016,
+          "sha256": "b6d991d44561ab809a098773b7a821f28a7b74f57821eaf927daee6cf9bb7997"
+        },
+        {
+          "path": "out/arm64/uke_audio.sys",
+          "bytes": 127488,
+          "sha256": "21de62c0f45fc3e1014643f0ed06f8c8ea4c8bb978f5f6ecc99e64ebc1627e86"
+        },
+        {
+          "path": "out/arm64/vc140.pdb",
+          "bytes": 413696,
+          "sha256": "54553a43d20e02078a3f13597e07ef980c15d479bccfa22294edb1d7f5634236"
+        },
+        {
+          "path": "out/unsigned-1.0.0.72/uke_audio.cat",
+          "bytes": 1186,
+          "sha256": "9ed17cfc9777ee368375accb092b824841689c75a03d690de2ac23e806684dc8"
+        },
+        {
+          "path": "out/unsigned-1.0.0.72/uke_audio.inf",
+          "bytes": 3103,
+          "sha256": "08d2af84f0e224858ca0679a9f2f10e009bf07c8cef1b4955a0444b745e1beab"
+        },
+        {
+          "path": "out/unsigned-1.0.0.72/uke_audio.pdb",
+          "bytes": 1110016,
+          "sha256": "b6d991d44561ab809a098773b7a821f28a7b74f57821eaf927daee6cf9bb7997"
+        },
+        {
+          "path": "out/unsigned-1.0.0.72/uke_audio.sys",
+          "bytes": 127488,
+          "sha256": "21de62c0f45fc3e1014643f0ed06f8c8ea4c8bb978f5f6ecc99e64ebc1627e86"
+        },
+        {
+          "path": "out/x64/uke_audio_host_test.exe",
+          "bytes": 255488,
+          "sha256": "5162db8bed62cae9f37fd58c12d51af51e976847800adf8b2cad4ce3f259ed60"
+        }
+      ],
+      "tail": [
+        "",
+        "Vbass 80Hz: H2/H1=-10.1 dB, upper>=560Hz/H2=-70.0 dB",
+        "",
+        "UKE_AUDIO_HOST_TEST=PASS (600 assertions passed)",
+        "Built uke_audio.sys (127488 B, sha256=21de62c0f45fc3e1014643f0ed06f8c8ea4c8bb978f5f6ecc99e64ebc1627e86) into D:\\a\\uke-woa\\uke-woa\\uke-woa\\drivers\\uke-audio\\out\\unsigned-1.0.0.72"
+      ]
+    },
+    {
+      "name": "uke-adsp",
+      "dest": "drivers/uke-adsp",
+      "license": "MIT",
+      "status": "PARTIAL",
+      "ok": true,
+      "rc": 0,
+      "seconds": 3.19,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_adsp.sys",
+          "bytes": 99328,
+          "sha256": "380e8baed0c2004d8fbbe08ae46839f3b3090b5db4dfef8f0104f7c029dd28e0"
+        },
+        {
+          "path": "out/unsigned-1.0.0.25/uke_adsp.cat",
+          "bytes": 1176,
+          "sha256": "dbc277c4f6e271c888b276cb9767ce71b5f6731b67a517e216efd2525665da10"
+        },
+        {
+          "path": "out/unsigned-1.0.0.25/uke_adsp.inf",
+          "bytes": 1326,
+          "sha256": "90519863d187f20dedf92dfaa6ab20bacd3a1ad51517d35b924afe0b12c64d8a"
+        },
+        {
+          "path": "out/unsigned-1.0.0.25/uke_adsp.sys",
+          "bytes": 99328,
+          "sha256": "380e8baed0c2004d8fbbe08ae46839f3b3090b5db4dfef8f0104f7c029dd28e0"
+        },
+        {
+          "path": "out/x64/uke_adsp_host_test.exe",
+          "bytes": 222720,
+          "sha256": "b7e245c9909414e815c8cca20f6892b720b41f511a0f591de2ca0bc0a36e0f97"
+        }
+      ],
+      "tail": [
+        "  [SKIP] optional user-supplied ../../firmware/adsp.mdt not present",
+        "",
+        "UKE_ADSP_HOST_TEST=PASS (160 assertions passed)",
+        "Bind verification: {'kmdf': {'size': 88, 'major': 1, 'minor': 33, 'build': 0, 'func_count': 458}, 'min_ver_0x21_present': True}",
+        "Built uke_adsp.sys (99328 B, sha256=380e8baed0c2004d8fbbe08ae46839f3b3090b5db4dfef8f0104f7c029dd28e0)"
+      ]
+    },
+    {
+      "name": "uke-camera",
+      "dest": "drivers/uke-camera",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 7.27,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_camera_unsigned.pdb",
+          "bytes": 1355776,
+          "sha256": "c109c1ee39aee423922dd4062928ec98b681f6c6c9833e267478b99ca0c15027"
+        },
+        {
+          "path": "out/arm64/uke_camera_unsigned.sys",
+          "bytes": 158208,
+          "sha256": "7b005114c38986018873fe3f57872472ee464e1e1fa7b789e4e96775a13086a4"
+        },
+        {
+          "path": "out/arm64/UkeCameraMfProbe.exe",
+          "bytes": 152576,
+          "sha256": "708ebb144a8e72e5327e3889feda6c7fe705586384fa1107c0d5b94bd8131afc"
+        },
+        {
+          "path": "out/arm64/vc140.pdb",
+          "bytes": 282624,
+          "sha256": "8f21469395c3cfd9d4b2c8ead18f3d78693169f00042ade8a52271a26abc4a8c"
+        },
+        {
+          "path": "out/pkg-2.0.0.16-unsigned/uke_camera.cat",
+          "bytes": 1126,
+          "sha256": "4c05f77546b84d7f407085ac2cc52db15b1cbcd11a89b3ea63ab2591adf23ad3"
+        },
+        {
+          "path": "out/pkg-2.0.0.16-unsigned/uke_camera.inf",
+          "bytes": 3787,
+          "sha256": "4a91c8a90579c541a6c618988c7b67c73ffbfb323d111208f563472538f033e4"
+        },
+        {
+          "path": "out/pkg-2.0.0.16-unsigned/uke_camera.sys",
+          "bytes": 158208,
+          "sha256": "7b005114c38986018873fe3f57872472ee464e1e1fa7b789e4e96775a13086a4"
+        },
+        {
+          "path": "out/symbols/uke_camera.pdb",
+          "bytes": 1355776,
+          "sha256": "c109c1ee39aee423922dd4062928ec98b681f6c6c9833e267478b99ca0c15027"
+        },
+        {
+          "path": "out/x64/uke_camera_host_test.exe",
+          "bytes": 299008,
+          "sha256": "2489b0857105361b75ad0d7e31cd3a27245f3f54c52ae6289a8327d3ae237692"
+        }
+      ],
+      "tail": [
+        "",
+        "UKE_CAMERA_HOST_TEST=PASS (1653 assertions)",
+        "Built D:\\a\\uke-woa\\uke-woa\\uke-woa\\drivers\\uke-camera\\out\\pkg-2.0.0.16-unsigned\\uke_camera.sys (158208 B, sha256=7b005114c38986018873fe3f57872472ee464e1e1fa7b789e4e96775a13086a4)",
+        "Built D:\\a\\uke-woa\\uke-woa\\uke-woa\\drivers\\uke-camera\\out\\pkg-2.0.0.16-unsigned\\uke_camera.cat (1126 B, sha256=4c05f77546b84d7f407085ac2cc52db15b1cbcd11a89b3ea63ab2591adf23ad3)",
+        "Built D:\\a\\uke-woa\\uke-woa\\uke-woa\\drivers\\uke-camera\\out\\arm64\\UkeCameraMfProbe.exe (152576 B, sha256=708ebb144a8e72e5327e3889feda6c7fe705586384fa1107c0d5b94bd8131afc)"
+      ]
+    },
+    {
+      "name": "uke-gpu",
+      "dest": "drivers/uke-gpu",
+      "license": "MIT",
+      "status": "RESEARCHING",
+      "ok": true,
+      "rc": 0,
+      "seconds": 3.86,
+      "artifacts": [
+        {
+          "path": "out/x64/test_alloc_core.exe",
+          "bytes": 162304,
+          "sha256": "5bb66783714d77066d9110bbeb897c4885958a5425929bfa3274589228ac0a5a"
+        },
+        {
+          "path": "out/x64/test_b9_5_core.exe",
+          "bytes": 161280,
+          "sha256": "e8b6ae24bfed3fed0d50b2079d7ee496c21720a7cd07e4188ade5d285fa2c67f"
+        },
+        {
+          "path": "out/x64/test_context_parity.exe",
+          "bytes": 153088,
+          "sha256": "99f31dc37806a4435ca261448810177b14882f626b60fbe83517810bd1024133"
+        },
+        {
+          "path": "out/x64/test_fault_core.exe",
+          "bytes": 153600,
+          "sha256": "50ca8b6b0488d91f6696df67203deeb017a89f7081d0f301f2d78ec7214903d0"
+        },
+        {
+          "path": "out/x64/test_gpu_memory_integration.exe",
+          "bytes": 162304,
+          "sha256": "744dfc47ab45a65cdf9ceeef226c346b18f9e8ea4a79ffc12519b7c9537a563d"
+        },
+        {
+          "path": "out/x64/test_release_transaction.exe",
+          "bytes": 161792,
+          "sha256": "d152f62dbd66be821e10108166411c77f8574c43c3ab0c523183eb2671c8d15c"
+        },
+        {
+          "path": "out/x64/test_sched_core.exe",
+          "bytes": 159744,
+          "sha256": "623e90e5e115532648458ebc5c9bdd1cbc4e8b8a1fa9e13796fedaf054855eb7"
+        },
+        {
+          "path": "out/x64/test_smmu_hw_layout.exe",
+          "bytes": 142848,
+          "sha256": "e74c718a0b8a5d90225d09059f675049d63154d5dcccbd74d1ad98af46cb95f9"
+        },
+        {
+          "path": "out/x64/test_smmu_lifecycle.exe",
+          "bytes": 157184,
+          "sha256": "e67bacdf3b0ad10bc0ead8810ebaf253da686585c74e2d73dc3c70adb268a864"
+        },
+        {
+          "path": "out/x64/test_smmu_pte.exe",
+          "bytes": 142848,
+          "sha256": "e24227cf6cf2a595f9318a6d91c9daa107fd4c23db7dec8c38bf59ea7359932d"
+        },
+        {
+          "path": "out/x64/test_uke_va.exe",
+          "bytes": 153600,
+          "sha256": "6fec43322dffd47a87ec044bab01437f5428b21b0148b9f25d2c60b4c8c410e9"
+        },
+        {
+          "path": "out/x64/test_wddm_integration.exe",
+          "bytes": 162304,
+          "sha256": "7b45b90baa4c111911f455fd6a0d05f109c6804afd89117c5717530ced6fa66e"
+        }
+      ],
+      "tail": [
+        "test_fault_core: PASS",
+        "test_sched_core: PASS",
+        "test_wddm_integration: PASS",
+        "test_b9_5_core: PASS",
+        "UKE_GPU_HOST_TEST=PASS (12 host test binaries, /W4 /WX /std:c11)"
+      ]
+    },
+    {
+      "name": "uke-soc-arb",
+      "dest": "drivers/uke-soc-arb",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 1.36,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_soc_arb.pdb",
+          "bytes": 946176,
+          "sha256": "97eb6e8e9eda6d9ddfd89b9d9dc1e65423d26ba7f539e9fc3a11cf1afda8482d"
+        },
+        {
+          "path": "out/arm64/uke_soc_arb.sys",
+          "bytes": 59904,
+          "sha256": "a98aeb10957af49f99f6892a8dd251087adb611d25fa1997043f5cec6edea52a"
+        },
+        {
+          "path": "out/host/uke_soc_arb_host_test.exe",
+          "bytes": 172032,
+          "sha256": "b98ea37fcbf10a8ecf822b49061c536444164cb35cb3ab8626b63f519831a049"
+        },
+        {
+          "path": "out/pkg/uke_soc_arb.cat",
+          "bytes": 1206,
+          "sha256": "0742bb2dc9ed4b194ecea78c21d751982af72d2a00a3e6b1eeda90ab96dd5302"
+        },
+        {
+          "path": "out/pkg/uke_soc_arb.inf",
+          "bytes": 1859,
+          "sha256": "5381b9ec1a308fd5da3504db40fd6e1393c9a1e73e0076404852ed627cee8a6f"
+        },
+        {
+          "path": "out/pkg/uke_soc_arb.sys",
+          "bytes": 59904,
+          "sha256": "a98aeb10957af49f99f6892a8dd251087adb611d25fa1997043f5cec6edea52a"
+        }
+      ],
+      "tail": [
+        "UKE_SOC_ARB_HOST_TEST=PASS (pass=55 fail=0)",
+        "Built uke_soc_arb.sys (59904 B)"
+      ]
+    },
+    {
+      "name": "uke-qtee",
+      "dest": "drivers/uke-qtee",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 1.09,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_qtee.sys",
+          "bytes": 41472,
+          "sha256": "4f165bb1e24dd77d1f9082af3344599ee2e46d26f89ef023f809d8533af54acf"
+        },
+        {
+          "path": "out/host/uke_qtee_host_test.exe",
+          "bytes": 156160,
+          "sha256": "be85b8a3bd1d9d79f70e980bd7f3bb34b4621a9c4cc5b9fa1f569fe521432ab9"
+        },
+        {
+          "path": "out/pkg/uke_qtee.cat",
+          "bytes": 1176,
+          "sha256": "e5b284f221d8d0a0ea2532f39ca434270883398fefef9db5b7d3d78441087f9e"
+        },
+        {
+          "path": "out/pkg/uke_qtee.inf",
+          "bytes": 1644,
+          "sha256": "20183ae87235f1802b2b197a3d1279782ebeaf9a46cb67cf8b670aac5c22d3c8"
+        },
+        {
+          "path": "out/pkg/uke_qtee.sys",
+          "bytes": 41472,
+          "sha256": "4f165bb1e24dd77d1f9082af3344599ee2e46d26f89ef023f809d8533af54acf"
+        }
+      ],
+      "tail": [
+        "UKE_QTEE_HOST_TEST: pass=55 fail=0",
+        "[uke-qtee] PASS: D:\\a\\uke-woa\\uke-woa\\uke-woa\\drivers\\uke-qtee\\out\\arm64\\uke_qtee.sys (41472 bytes)"
+      ]
+    },
+    {
+      "name": "uke-ppm-pep",
+      "dest": "drivers/uke-ppm-pep",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 1.08,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke_ppm_pep.sys",
+          "bytes": 44032,
+          "sha256": "e1832ba1b7b3940c126ef9dd4a60f27edbd57195602c44cdec88f0a2c8641585"
+        },
+        {
+          "path": "out/pkg/uke_ppm_pep.cat",
+          "bytes": 1140,
+          "sha256": "27f5e9b8ddb9332e1894c5810de5f4391ebc837f0545b173cf89c9cc9f053f41"
+        },
+        {
+          "path": "out/pkg/uke_ppm_pep.inf",
+          "bytes": 14159,
+          "sha256": "530e87f441c3d0812234d6c48164176056e9058971d9dca7393098b300f29d46"
+        },
+        {
+          "path": "out/pkg/uke_ppm_pep.sys",
+          "bytes": 44032,
+          "sha256": "e1832ba1b7b3940c126ef9dd4a60f27edbd57195602c44cdec88f0a2c8641585"
+        },
+        {
+          "path": "out/x64/uke_ppm_pep_host_test.exe",
+          "bytes": 181760,
+          "sha256": "07e36ea0461daa688891f73aa1bd67aaca19ac0bac1e1e6bac0d6cfc45b5d55d"
+        }
+      ],
+      "tail": [
+        "  \"inf_sha256\": \"530e87f441c3d0812234d6c48164176056e9058971d9dca7393098b300f29d46\",",
+        "  \"catalog_generated\": true,",
+        "  \"cat_bytes\": 1140,",
+        "  \"cat_sha256\": \"27f5e9b8ddb9332e1894c5810de5f4391ebc837f0545b173cf89c9cc9f053f41\"",
+        "}"
+      ]
+    },
+    {
+      "name": "uke-touch-thp",
+      "dest": "gpl/uke-touch-thp",
+      "license": "GPL-3.0-or-later",
+      "status": "OFFLINE",
+      "ok": true,
+      "rc": 0,
+      "seconds": 22.67,
+      "artifacts": [
+        {
+          "path": "out/arm64/uke-thp-replay.exe",
+          "bytes": 557056,
+          "sha256": "dc887fd7112cfa76aace49cfb30201557695d5d99a781b0360bfcb0bf1f50112"
+        },
+        {
+          "path": "out/x64/uke-thp-replay.exe",
+          "bytes": 578560,
+          "sha256": "2df3ad2814dfc132e9f3c9e7c1898bdead6066bb0b6f9c3a2af501b199a1d173"
+        }
+      ],
+      "tail": [
+        "      \"sha256\": \"dc887fd7112cfa76aace49cfb30201557695d5d99a781b0360bfcb0bf1f50112\",",
+        "      \"scope\": \"OFFLINE REPLAY ONLY; no SPI/GPIO/HID device driver\"",
+        "    }",
+        "  ]",
+        "}"
+      ]
+    },
+    {
+      "name": "uke-pen",
+      "dest": "drivers/uke-pen",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 32.09,
+      "artifacts": [
+        {
+          "path": "out/1.0.0.18/arm64/uke_pen_hidfix_unsigned.pdb",
+          "bytes": 798720,
+          "sha256": "3292652fee6f6b9bbc44fb70ed66cd2ecbbc510d1990c337b137f501a56e9664"
+        },
+        {
+          "path": "out/1.0.0.18/arm64/uke_pen_hidfix_unsigned.sys",
+          "bytes": 45056,
+          "sha256": "a071561e42927f3fa2c9e52ac07561941c64ca9903dc6997d963615bb9c1ec57"
+        },
+        {
+          "path": "out/1.0.0.18/arm64/uke_pen_unsigned.pdb",
+          "bytes": 1003520,
+          "sha256": "6f5e99a5cbc98e5ea859949adb6ee0757233661497d46224cd247ba52afea741"
+        },
+        {
+          "path": "out/1.0.0.18/arm64/uke_pen_unsigned.sys",
+          "bytes": 98304,
+          "sha256": "39343a71a8c389047ada5252017e451ad5a7b3c1dfc43954e2e999ffc999ddc1"
+        },
+        {
+          "path": "out/1.0.0.18/arm64/UkePanelCapture.exe",
+          "bytes": 143872,
+          "sha256": "a39db42c87fb3e7bfd26306c77d1da7a881765d5f00db654582f1c4a5f5c5ca7"
+        },
+        {
+          "path": "out/1.0.0.18/arm64/UkePenAutoPair.exe",
+          "bytes": 518656,
+          "sha256": "fbc985fb234dbf382f72d9a1eb87fda609a9391758375f329ceb88d09d0746fc"
+        },
+        {
+          "path": "out/1.0.0.18/arm64/UkePenBridge.exe",
+          "bytes": 196608,
+          "sha256": "281e22dc9994d5a245d1fa05c041ef101b6f2bb0c5757a0bb2492da09374c65d"
+        },
+        {
+          "path": "out/1.0.0.18/arm64/UkePenProRadio.exe",
+          "bytes": 304640,
+          "sha256": "ecd51b1d0d37f88ad1dc7cd3184a24cf6459ecac760f0492e887eb7c120bf200"
+        },
+        {
+          "path": "out/1.0.0.18/arm64/vc140.pdb",
+          "bytes": 315392,
+          "sha256": "2f93975af1d08eb302cc9c1db574a27589309c4b5f7c8ff2bbc6d7796a794997"
+        },
+        {
+          "path": "out/1.0.0.18/pkg/hidfix/uke_pen_hidfix.cat",
+          "bytes": 1478,
+          "sha256": "91b2e223c1e2fe51a6fb544d2852044e9ee871aeebf607e5f4404cb1fcb1caf6"
+        },
+        {
+          "path": "out/1.0.0.18/pkg/hidfix/uke_pen_hidfix.inf",
+          "bytes": 2588,
+          "sha256": "e4f6208af7ca203d0cc67967a34cfc577f2ad6869ef940327293b415a8d563e5"
+        },
+        {
+          "path": "out/1.0.0.18/pkg/hidfix/uke_pen_hidfix.sys",
+          "bytes": 45056,
+          "sha256": "a071561e42927f3fa2c9e52ac07561941c64ca9903dc6997d963615bb9c1ec57"
+        },
+        {
+          "path": "out/1.0.0.18/pkg/uke_pen.cat",
+          "bytes": 1552,
+          "sha256": "b3bff5a65b4d5c8641e89fd2908493134cb89c8a8be8770126c2511c56ef31db"
+        },
+        {
+          "path": "out/1.0.0.18/pkg/uke_pen.inf",
+          "bytes": 1853,
+          "sha256": "bd22a7eed6706441b3f38cc5501f5048ea8aef0767f6a0a5d958977c29464e5b"
+        },
+        {
+          "path": "out/1.0.0.18/pkg/uke_pen.sys",
+          "bytes": 98304,
+          "sha256": "39343a71a8c389047ada5252017e451ad5a7b3c1dfc43954e2e999ffc999ddc1"
+        },
+        {
+          "path": "out/1.0.0.18/symbols/uke_pen.pdb",
+          "bytes": 1003520,
+          "sha256": "6f5e99a5cbc98e5ea859949adb6ee0757233661497d46224cd247ba52afea741"
+        },
+        {
+          "path": "out/1.0.0.18/x64/autopair_host_test.exe",
+          "bytes": 228864,
+          "sha256": "17071a57eadf532faecc7588ab85fa48912096473250c10b0b7c8cdd09263d74"
+        },
+        {
+          "path": "out/1.0.0.18/x64/uke_pen_hand_test.exe",
+          "bytes": 180736,
+          "sha256": "a5d7762338ef05b200e68e457ace56a28a55ba4c700ac422674fc94619353f31"
+        },
+        {
+          "path": "out/1.0.0.18/x64/uke_pen_hidfix_test.exe",
+          "bytes": 145408,
+          "sha256": "aed8246ad8ec2981880c210fcde4870759bdd49b2ad74559f602df265ee9fc5b"
+        },
+        {
+          "path": "out/1.0.0.18/x64/uke_pen_host_test.exe",
+          "bytes": 256000,
+          "sha256": "bc961e9cb6be2f302cf35cbf4ba08b7fbb7e33306075e2b1b698494ba5ba775c"
+        },
+        {
+          "path": "out/1.0.0.18/x64/uke_pen_radio_test.exe",
+          "bytes": 181248,
+          "sha256": "e4f86214023815c0b024c7b317483ae448f96d08df9a4d0dffc01ca3bb260e60"
+        },
+        {
+          "path": "out/1.0.0.18/x64/UkePanelCapture.exe",
+          "bytes": 141312,
+          "sha256": "ac16ffa97b4fd7919d0422dc7c615f7b0b9125acd89ecb130470223a4a13133c"
+        },
+        {
+          "path": "out/1.0.0.18/x64/UkePenBridge.exe",
+          "bytes": 193536,
+          "sha256": "80e9baa0450fda2a5e01d0c4b28346e66405ca9f536cd2569e16b52531b71e6d"
+        }
+      ],
+      "tail": [
+        "UKE_PEN_RADIO_TEST=PASS (protocol and display lifetime)",
+        "UkePenAutoPair_HOST_TEST checks=510 failures=0",
+        "",
+        "UkePenAutoPair_HOST_TEST=PASS (510 assertions)",
+        "Built uke_pen.sys (98304 B, sha256=39343a71a8c389047ada5252017e451ad5a7b3c1dfc43954e2e999ffc999ddc1)"
+      ]
+    },
+    {
+      "name": "uke-touch-hid",
+      "dest": "drivers/uke-touch-hid",
+      "license": "MIT",
+      "status": "ACCEPTED",
+      "ok": true,
+      "rc": 0,
+      "seconds": 3.59,
+      "artifacts": [
+        {
+          "path": "out/1.0.0.24/arm64/uke_touch_hid_unsigned.sys",
+          "bytes": 79872,
+          "sha256": "64fa21d801da7c3901c49dd32715e1b29fd50b513425fa5970bd9d4df2f65881"
+        },
+        {
+          "path": "out/1.0.0.24/arm64/UkePanelCapture.exe",
+          "bytes": 143872,
+          "sha256": "a39db42c87fb3e7bfd26306c77d1da7a881765d5f00db654582f1c4a5f5c5ca7"
+        },
+        {
+          "path": "out/1.0.0.24/pkg/uke_touch_hid.cat",
+          "bytes": 1150,
+          "sha256": "dc493a0d67a1f8fdd70f35dcd1412c80dff9feb2841ac3625e700923054d5f10"
+        },
+        {
+          "path": "out/1.0.0.24/pkg/uke_touch_hid.inf",
+          "bytes": 1749,
+          "sha256": "2f7337b852623479e529f1c3a5f43d354e2db3c7deb5599ebc966b2f67b724d4"
+        },
+        {
+          "path": "out/1.0.0.24/pkg/uke_touch_hid.sys",
+          "bytes": 79872,
+          "sha256": "64fa21d801da7c3901c49dd32715e1b29fd50b513425fa5970bd9d4df2f65881"
+        },
+        {
+          "path": "out/1.0.0.24/x64/uke_touch_host_test.exe",
+          "bytes": 262144,
+          "sha256": "8f8a7557e14e0ea19d3255a338ca45f35d3c4a2bf609b8eaf5e2983f0a081381"
+        },
+        {
+          "path": "out/1.0.0.24/x64/UkePanelCapture.exe",
+          "bytes": 141312,
+          "sha256": "ac16ffa97b4fd7919d0422dc7c615f7b0b9125acd89ecb130470223a4a13133c"
+        }
+      ],
+      "tail": [
+        "  [SKIP] optional user-supplied firmware/novatek_nt36532_o82_fw_tm.bin not present",
+        "",
+        "UKE_TOUCH_HID_HOST_TEST=PASS (525 assertions)",
+        "Bind verification: {'kmdf': {'size': 88, 'major': 1, 'minor': 33, 'build': 0, 'func_count': 458}, 'min_ver_0x21_present': True}",
+        "Built uke_touch_hid.sys (79872 B, sha256=64fa21d801da7c3901c49dd32715e1b29fd50b513425fa5970bd9d4df2f65881)"
+      ]
+    }
+  ],
+  "ufs_import_gate": {
+    "ok": true,
+    "imports": [
+      "storport.sys"
+    ],
+    "message": "OK (storport.sys only)"
+  },
+  "infverif_gate": {
+    "ok": true,
+    "total": 27,
+    "passed": 27,
+    "results": [
+      {
+        "inf": "drivers/uke-adsp/uke_adsp.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      },
+      {
+        "inf": "drivers/uke-audio/uke_audio.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      },
+      {
+        "inf": "drivers/uke-backlight/uke_backlight.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      },
+      {
+        "inf": "drivers/uke-battery/uke_battery.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 0 ms"
+      },
+      {
+        "inf": "drivers/uke-bt/uke_bt.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 1 ms"
+      },
+      {
+        "inf": "drivers/uke-camera/uke_camera.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      },
+      {
+        "inf": "drivers/uke-gpio/uke_gpio.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 0 ms"
+      },
+      {
+        "inf": "drivers/uke-hall/uke_hall.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      },
+      {
+        "inf": "drivers/uke-ir/uke_ir.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 0 ms"
+      },
+      {
+        "inf": "drivers/uke-kbd/uke_kbd.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      },
+      {
+        "inf": "drivers/uke-pen/hidfix/uke_pen_hidfix.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 1 ms"
+      },
+      {
+        "inf": "drivers/uke-pen/uke_pen.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      },
+      {
+        "inf": "drivers/uke-pmic-rtc/uke_pmic_rtc.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 1 ms"
+      },
+      {
+        "inf": "drivers/uke-ppm-pep/uke_ppm_pep.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      },
+      {
+        "inf": "drivers/uke-qtee/inf/uke_qtee.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      },
+      {
+        "inf": "drivers/uke-qup-i2c/uke_qup_i2c.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      },
+      {
+        "inf": "drivers/uke-qup-spi/uke_qup_spi.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      },
+      {
+        "inf": "drivers/uke-qup-uart/uke_qup_uart.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      },
+      {
+        "inf": "drivers/uke-sensors/uke_sensors.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      },
+      {
+        "inf": "drivers/uke-soc-arb/inf/uke_soc_arb.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      },
+      {
+        "inf": "drivers/uke-spmi/uke_spmi.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 0 ms"
+      },
+      {
+        "inf": "drivers/uke-spmi-buttons/uke_spmi_buttons.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 1 ms"
+      },
+      {
+        "inf": "drivers/uke-touch-hid/uke_touch_hid.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 0 ms"
+      },
+      {
+        "inf": "drivers/uke-tsens/uke_tsens.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 1 ms"
+      },
+      {
+        "inf": "drivers/uke-ufs/uke_ufs.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      },
+      {
+        "inf": "drivers/uke-usb-phy/uke_usb_phy.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 1 ms"
+      },
+      {
+        "inf": "drivers/uke-wpss/inf/uke_wpss.inf",
+        "ok": true,
+        "rc": 0,
+        "tail": "INF is VALID | Checked 1 INF(s) in 0 m 0 s 2 ms"
+      }
+    ]
+  },
+  "compile_commands": null,
+  "thp_offline_verify": {
+    "ok": true,
+    "rc": 0
+  }
+}

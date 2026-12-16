@@ -1,0 +1,6 @@
+948
+25614
+sort: Unknown option 'h' (see "sort --help")
+19M	/data/system
+7.4M	/data/misc
+2.4M	/data/vendor

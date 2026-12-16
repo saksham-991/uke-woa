@@ -1,0 +1,12 @@
+== backup-userdata: mode=estimate gzip=0 sources: /data/media /data/data
+  /data/media : 19228798 KiB, 328 files
+  /data/data : 34894957 KiB, 319546 files
+ESTIMATE raw:      54123755 KiB (55422725120 bytes), 319874 files
+ESTIMATE excluded volatile caches (measured): 1900768 KiB
+ESTIMATE archive payload (uncompressed, excl. tar headers):
+  52222987 KiB (53476338688 bytes, ~319874 files minus cache files)
+  tar adds 512 B header/dir overhead per member; plan free space
+  on the PC (stream mode) accordingly. Live-system files may
+  change during the run; counts are estimates, not a manifest.
+Estimate only -- nothing written. To back up for real prefer:
+  adb exec-out su -c 'sh backup-userdata.sh --stream' | tee userdata-backup.tar | sha256sum > userdata-backup.tar.sha256

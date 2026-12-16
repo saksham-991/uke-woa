@@ -1,0 +1,19 @@
+cache_KiB_total 1899130
+Alarms
+Android
+Audiobooks
+DCIM
+Documents
+Download
+Movies
+Music
+Notifications
+Pictures
+Podcasts
+Recordings
+Ringtones
+npu-models
+window_dump.xml
+Filesystem       Size Used Avail Use% Mounted on
+/dev/block/dm-43 106G  72G   33G  69% /system/etc/idc/Vendor_15d9_Product_00a3.idc
+/dev/block/dm-43 on /data type f2fs (rw,lazytime,seclabel,nosuid,nodev,noatime,background_gc=on,gc_merge,discard,discard_unit=block,user_xattr,inline_xattr,acl,inline_data,inline_dentry,flush_merge,barrier,extent_cache,age_extent_cache,mode=adaptive,active_logs=6,reserve_root=32768,resuid=0,resgid=1065,inlinecrypt,alloc_mode=default,checkpoint_merge,fsync_mode=nobarrier,atgc,memory=normal)

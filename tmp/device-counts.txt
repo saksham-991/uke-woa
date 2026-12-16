@@ -1,0 +1,24 @@
+328
+319087
+3.5K	/data/data/android.auto_generated_characteristics_rro/cache
+21K	/data/data/android.ext.services/cache
+3.5K	/data/data/android.ext.shared/cache
+3.5K	/data/data/android.overlay.xiaomi.uke/cache
+3.5K	/data/data/android/cache
+7.0K	/data/data/app.revanced.android.gms/cache
+514M	/data/data/app.revanced.android.youtube/cache
+39K	/data/data/co.aospa.dolby.xiaomi/cache
+3.5K	/data/data/co.aospa.sense.settings.overlay/cache
+55K	/data/data/co.aospa.sense/cache
+3.5K	/data/data/com.android.DeviceAsWebcam.overlay.xiaomi/cache
+31K	/data/data/com.android.DeviceAsWebcam/cache
+3.5K	/data/data/com.android.adservices.api/cache
+31K	/data/data/com.android.angle/cache
+3.5K	/data/data/com.android.appsearch.apk/cache
+3.5K	/data/data/com.android.avatarpicker/cache
+3.5K	/data/data/com.android.backupconfirm/cache
+3.5K	/data/data/com.android.bips/cache
+3.5K	/data/data/com.android.bluetooth/cache
+3.5K	/data/data/com.android.bluetoothmidiservice/cache
+drwxrwx--x 477 system system 57344 2026-12-16 12:23 /data/data
+drwxrwx--x 477 system system 57344 2026-12-16 12:23 /data/user/0

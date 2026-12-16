@@ -1,0 +1,61 @@
+; SPDX-License-Identifier: MIT
+;
+; uke_spmi.inf
+; Clean-room SM7675 SPMI PMIC Arbiter v7 Bus Driver INF for Xiaomi Pad 7 (xiaomi-uke)
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider    = %ProviderName%
+CatalogFile = uke_spmi.cat
+DriverVer = 12/10/2026,1.0.0.3
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,
+
+[SourceDisksFiles]
+uke_spmi.sys = 1
+
+[ControlFlags]
+ExcludeFromSelect = *
+
+[Manufacturer]
+%ManufacturerName% = UkeSpmiModels,NTarm64.10.0...16299
+
+[UkeSpmiModels.NTarm64.10.0...16299]
+%UkeSpmi.DeviceDesc% = UkeSpmi_Inst, ACPI\UKEM0001
+
+[UkeSpmi_Inst.NT]
+CopyFiles = UkeSpmi_CopyFiles
+
+[UkeSpmi_CopyFiles]
+uke_spmi.sys,,,0x00000100
+
+[UkeSpmi_Inst.NT.Services]
+AddService = uke_spmi, 0x00000002, UkeSpmi_Service_Inst
+
+[UkeSpmi_Service_Inst]
+DisplayName    = %UkeSpmi.ServiceDesc%
+ServiceType    = 1 ; SERVICE_KERNEL_DRIVER
+StartType      = 3 ; SERVICE_DEMAND_START
+ErrorControl   = 1 ; SERVICE_ERROR_NORMAL
+ServiceBinary  = %13%\uke_spmi.sys
+
+[UkeSpmi_Inst.NT.Wdf]
+KmdfService = uke_spmi, UkeSpmi_WdfSect
+
+[UkeSpmi_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+ProviderName        = "UKE WoA Project"
+ManufacturerName    = "Xiaomi-UKE Community"
+DiskName            = "UKE SM7675 SPMI Bus Driver Disk"
+UkeSpmi.DeviceDesc  = "UKE SM7675 SPMI PMIC Arbiter v7 Bus"
+UkeSpmi.ServiceDesc = "UKE SM7675 SPMI Bus KMDF Driver"

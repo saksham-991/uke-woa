@@ -1,0 +1,18 @@
+WARNING: non-root test mode (ALLOW_NONROOT_TEST=1); never use on the tablet
+== backup-userdata: mode=archive gzip=0 sources: /data/data/com.termux/files/home/woa-work/tmp/btest/src/data/media /data/data/com.termux/files/home/woa-work/tmp/btest/src/data/data
+  /data/data/com.termux/files/home/woa-work/tmp/btest/src/data/media : 19 KiB, 2 files
+  /data/data/com.termux/files/home/woa-work/tmp/btest/src/data/data : 122 KiB, 3 files
+ESTIMATE raw:      141 KiB (144384 bytes), 5 files
+ESTIMATE excluded volatile caches (measured): 8 KiB
+ESTIMATE archive payload (uncompressed, excl. tar headers):
+  133 KiB (136192 bytes, ~5 files minus cache files)
+  tar adds 512 B header/dir overhead per member; plan free space
+  on the PC (stream mode) accordingly. Live-system files may
+  change during the run; counts are estimates, not a manifest.
+Writing /data/data/com.termux/files/home/woa-work/tmp/btest/out/backup.tar via partial /data/data/com.termux/files/home/woa-work/tmp/btest/out/backup.tar.partial.8834 ...
+tar: Removing leading `/' from member names
+tar: Removing leading `/' from hard link targets
+VERIFY PASS: sha256(backup.tar) = 6d0ba7a3a21c1e1905a7791289e2c4135a6e20b2658fdd25619fd37d99dac1b5
+Wrote: /data/data/com.termux/files/home/woa-work/tmp/btest/out/backup.tar (112640 bytes) + .sha256 + .manifest.txt + .files.txt
+Manifest: /data/data/com.termux/files/home/woa-work/tmp/btest/out/backup.tar.manifest.txt ; listing members: 10
+Next: pull a PC/off-device copy and run: sha256sum -c /data/data/com.termux/files/home/woa-work/tmp/btest/out/backup.tar.sha256

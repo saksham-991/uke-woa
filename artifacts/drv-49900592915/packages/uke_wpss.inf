@@ -1,0 +1,76 @@
+; SPDX-License-Identifier: MIT
+;
+; uke_wpss.inf
+; Clean-room Xiaomi Pad 7 (SM7675 / xiaomi-uke) QCA6750 Native WiFiCx 1.2 + NetAdapterCx 2.5 Driver
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Net
+ClassGuid   = {4D36E972-E325-11CE-BFC1-08002BE10318}
+Provider    = %ProviderName%
+CatalogFile = uke_wpss.cat
+DriverVer   = 12/14/2026,2.0.37.11
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,
+
+[SourceDisksFiles]
+uke_wpss.sys = 1,,
+
+[ControlFlags]
+ExcludeFromSelect = *
+
+[Manufacturer]
+%ManufacturerName% = UkeWpssModels,NTarm64.10.0...22000
+
+[UkeWpssModels.NTarm64.10.0...22000]
+%UkeWpss.DeviceDesc% = UkeWpss_Inst, ACPI\UKEW6750
+
+[UkeWpss_Inst.NT]
+Characteristics    = 0x84 ; NCF_PHYSICAL | NCF_HAS_UI
+*IfType            = 71   ; IF_TYPE_IEEE80211
+*MediaType         = 16   ; NdisMediumNative802_11
+*PhysicalMediaType = 9    ; NdisPhysicalMediumNative802_11
+*IfConnectorPresent = 1
+*ConnectionType     = 1   ; NET_IF_CONNECTION_DEDICATED
+*DirectionType      = 0   ; NET_IF_DIRECTION_SENDRECEIVE
+*AccessType         = 2   ; NET_IF_ACCESS_BROADCAST
+*HardwareLoopback   = 0
+AddReg             = UkeWpss_Ndi_AddReg
+CopyFiles          = UkeWpss_CopyFiles
+
+[UkeWpss_Ndi_AddReg]
+HKR, Ndi,            Service,    0, "uke_wpss"
+HKR, Ndi\Interfaces, UpperRange, 0, "ndis5"
+HKR, Ndi\Interfaces, LowerRange, 0, "wlan,ethernet"
+
+[UkeWpss_CopyFiles]
+uke_wpss.sys,,,0x00000100
+
+[UkeWpss_Inst.NT.Services]
+AddService = uke_wpss, 0x00000002, UkeWpss_Service_Inst
+
+[UkeWpss_Service_Inst]
+DisplayName    = %UkeWpss.ServiceDesc%
+ServiceType    = 1 ; SERVICE_KERNEL_DRIVER
+StartType      = 3 ; SERVICE_DEMAND_START
+ErrorControl   = 1 ; SERVICE_ERROR_NORMAL
+ServiceBinary  = %13%\uke_wpss.sys
+
+[UkeWpss_Inst.NT.Wdf]
+KmdfService = uke_wpss, UkeWpss_wdfsect
+
+[UkeWpss_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+ProviderName        = "UKE WoA Project"
+ManufacturerName    = "Xiaomi-UKE Community"
+DiskName            = "UKE QCA6750 WiFiCx Driver Disk"
+UkeWpss.DeviceDesc  = "Xiaomi Pad 7 QCA6750 Wi-Fi 6E Wireless Adapter"
+UkeWpss.ServiceDesc = "UKE QCA6750 WiFiCx Wireless LAN Driver"

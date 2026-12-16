@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta property="description" content="Select language for Windows 11, version 25H2 (26200.10251) arm64 on UUP dump. UUP dump lets you download Unified Update Platform files, like Windows Insider updates, directly from Windows Update.">
+
+        <meta property="twitter:card" content="summary_large_image">
+        <meta property="og:site_name" content="UUP dump">
+        <meta property="og:title" content="Select language for Windows 11, version 25H2 (26200.10251) arm64">
+        <meta property="og:type" content="website">
+        <meta property="og:description" content="Select language for Windows 11, version 25H2 (26200.10251) arm64 on UUP dump. UUP dump lets you download Unified Update Platform files, like Windows Insider updates, directly from Windows Update.">
+        <meta property="og:image" content="https://uupdump.net/static/uupdump/1.2.0/img/cover.png">
+        <meta property="og:url" content="https://uupdump.net/selectlang.php?id=637f8dc6-97d4-431d-a8ee-31880eacca66">
+
+        <title>Select language for Windows 11, version 25H2 (26200.10251) arm64 - UUP dump</title>
+
+        <link rel="stylesheet" href="static/semantic-ui/2.5.0-MOD/semantic.min.css">
+        <link rel="stylesheet" href="static/fontawesome/7.3.1/css/all.min.css">
+        <link rel="stylesheet" href="static/uupdump/1.2.0/css/flags.css">
+        <link rel="stylesheet" href="static/uupdump/1.2.0/css/light.css">
+        <style>@import url('static/uupdump/1.2.0/css/dark.css') (prefers-color-scheme: dark);</style>
+        <script src="static/jquery/3.7.1/jquery.min.js"></script>
+        <script src="static/semantic-ui/2.5.0-MOD/semantic.min.js"></script>
+        <script src="static/uupdump/1.2.0/js/common.js" defer></script>
+        <script src="static/uupdump/1.2.0/js/localtime.js" defer></script>
+    </head>
+    <body>
+        <div class="ui sidebar inverted vertical menu">
+            <div class="ui container">
+                <a class="item" href="/"><i class="fa-solid fa-house icon"></i>Home</a><a class="active item" href="known.php"><i class="fa-solid fa-download icon"></i>Downloads</a><a class="item" target=_blank href="https://git.uupdump.net/uup-dump/misc/src/branch/master/FAQ.md"><i class="fa-solid fa-question icon"></i>FAQ</a><a class="item theme-selector-btn"><i class="fa-solid fa-brush icon"></i>Theme</a><a class="item" href="https://git.uupdump.net/uup-dump"><i class="fa-solid fa-code icon"></i>Source code</a><a class="item" href="https://discord.gg/yVRbtb2"><i class="fa-brands fa-discord icon"></i>Discord</a>            </div>
+        </div>
+
+        <div class="pusher">
+            
+            <div class="page-header regular">
+                <div class="ui title container">
+                    <h1><a class="brand" href="/"><img src="static/uupdump/1.2.0/img/logo.svg" alt="UUP dump">UUP dump</a></h1>
+                </div>
+
+                <div class="ui one column grid page-header-menu">
+                    <div class="ui attached secondary menu computer only column">
+                        <div class="ui container">
+                            <a class="item" href="/"><i class="fa-solid fa-house icon"></i>Home</a><a class="active item" href="known.php"><i class="fa-solid fa-download icon"></i>Downloads</a><a class="item" target=_blank href="https://git.uupdump.net/uup-dump/misc/src/branch/master/FAQ.md"><i class="fa-solid fa-question icon"></i>FAQ</a>                            <div class="right menu">
+                                <a class="item theme-selector-btn"><i class="fa-solid fa-brush icon"></i>Theme</a><a class="item" href="https://git.uupdump.net/uup-dump"><i class="fa-solid fa-code icon"></i>Source code</a><a class="item" href="https://discord.gg/yVRbtb2"><i class="fa-brands fa-discord icon"></i>Discord</a>                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ui attached secondary menu mobile tablet only column">
+                        <div class="ui container">
+                            <a class="item sidebar-open-btn">
+                                <i class="fa-solid fa-bars icon"></i>
+                                Menu                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ui container">
+                <h3 class="ui centered header">
+    <div class="content">
+        <i class="fa-brands fa-microsoft fa-mr"></i>
+        Windows 11, version 25H2 (26200.10251) arm64    </div>
+</h3>
+
+<div class="ui warning message">
+    <i class="fa-solid fa-mobile-screen icon"></i>
+    <b>This is an <a href="https://support.microsoft.com/en-us/windows/477f51df-2e3b-f68f-31b0-06f5e4f8ebb5">ARM64</a> build.</b> UUP dump authors don't have a single device compatible with it and therefore <b>will provide absolutely no support</b>.</div>
+
+<div class="ui two columns mobile stackable centered grid">
+    <div class="column">
+        <h3 class="ui header">
+            <i class="fa-solid fa-language icon"></i>
+            <div class="content">
+                Choose language                <div class="sub header">Choose your desired language</div>
+            </div>
+        </h3>
+
+                    <form class="ui form" action="selectedition.php" method="get" id="langForm">
+                <input type="hidden" name="id" value="637f8dc6-97d4-431d-a8ee-31880eacca66">
+                <div class="field">
+                    <label>Language</label>
+                    <select class="ui search dropdown" name="pack">
+                                                    <option value="neutral" >
+                                Any Language                            </option>
+                                                    <option value="ar-sa" >
+                                Arabic (Saudi Arabia)                            </option>
+                                                    <option value="bg-bg" >
+                                Bulgarian                            </option>
+                                                    <option value="zh-cn" >
+                                Chinese (Simplified)                            </option>
+                                                    <option value="zh-tw" >
+                                Chinese (Traditional)                            </option>
+                                                    <option value="hr-hr" >
+                                Croatian                            </option>
+                                                    <option value="cs-cz" >
+                                Czech                            </option>
+                                                    <option value="da-dk" >
+                                Danish                            </option>
+                                                    <option value="nl-nl" >
+                                Dutch                            </option>
+                                                    <option value="en-gb" >
+                                English (United Kingdom)                            </option>
+                                                    <option value="en-us" selected>
+                                English (United States)                            </option>
+                                                    <option value="et-ee" >
+                                Estonian                            </option>
+                                                    <option value="fi-fi" >
+                                Finnish                            </option>
+                                                    <option value="fr-ca" >
+                                French (Canada)                            </option>
+                                                    <option value="fr-fr" >
+                                French (France)                            </option>
+                                                    <option value="de-de" >
+                                German                            </option>
+                                                    <option value="el-gr" >
+                                Greek                            </option>
+                                                    <option value="he-il" >
+                                Hebrew                            </option>
+                                                    <option value="hu-hu" >
+                                Hungarian                            </option>
+                                                    <option value="it-it" >
+                                Italian                            </option>
+                                                    <option value="ja-jp" >
+                                Japanese                            </option>
+                                                    <option value="ko-kr" >
+                                Korean                            </option>
+                                                    <option value="lv-lv" >
+                                Latvian                            </option>
+                                                    <option value="lt-lt" >
+                                Lithuanian                            </option>
+                                                    <option value="nb-no" >
+                                Norwegian (Bokmal)                            </option>
+                                                    <option value="pl-pl" >
+                                Polish                            </option>
+                                                    <option value="pt-br" >
+                                Portuguese (Brazil)                            </option>
+                                                    <option value="pt-pt" >
+                                Portuguese (Portugal)                            </option>
+                                                    <option value="ro-ro" >
+                                Romanian                            </option>
+                                                    <option value="ru-ru" >
+                                Russian                            </option>
+                                                    <option value="sr-latn-rs" >
+                                Serbian (Latin)                            </option>
+                                                    <option value="sk-sk" >
+                                Slovak                            </option>
+                                                    <option value="sl-si" >
+                                Slovenian                            </option>
+                                                    <option value="es-mx" >
+                                Spanish (Mexico)                            </option>
+                                                    <option value="es-es" >
+                                Spanish (Spain)                            </option>
+                                                    <option value="sv-se" >
+                                Swedish                            </option>
+                                                    <option value="th-th" >
+                                Thai                            </option>
+                                                    <option value="tr-tr" >
+                                Turkish                            </option>
+                                                    <option value="uk-ua" >
+                                Ukrainian                            </option>
+                                            </select>
+                </div>
+
+                <button class="ui fluid right labeled icon blue button" id="submitForm" type="submit">
+                    <i class="fa-solid fa-angle-right icon"></i>
+                    Next                </button>
+            </form>
+
+            <div class="ui info message">
+                <i class="fa-solid fa-info icon"></i>
+                Click the <i>Next</i> button to select the desired edition.            </div>
+            </div>
+
+    <div class="column">
+        <h3 class="ui header">
+            <i class="fa-solid fa-folder-open icon"></i>
+            <div class="content">
+                Browse files                <div class="sub header">Quickly browse files in selected build</div>
+            </div>
+        </h3>
+
+        <form class="ui form" action="findfiles.php" method="get">
+            <div class="field">
+                <label>Search files</label>
+                <div class="ui action input">
+                    <input type="hidden" name="id" value="637f8dc6-97d4-431d-a8ee-31880eacca66">
+                    <input type="text" name="q" placeholder="Search for files...">
+                    <button class="ui blue icon button" type="submit"><i class="fa-solid fa-magnifying-glass icon"></i></button>
+                </div>
+            </div>
+        </form>
+
+        <a class="ui fluid right labeled icon button" href="findfiles.php?id=637f8dc6-97d4-431d-a8ee-31880eacca66" style="margin-top:1rem;">
+            <i class="fa-solid fa-folder-open icon"></i>
+            All files        </a>
+
+        <div class="ui positive message">
+            <i class="fa-solid fa-paper-plane icon"></i>
+                To search for Cumulative Updates use the <i><a href="findfiles.php?id=637f8dc6-97d4-431d-a8ee-31880eacca66&q=!updates">!updates</a></i> search query.        </div>
+    </div>
+</div>
+
+<div class="ui fluid tiny three steps">
+    <div class="active step">
+        <i class="fa-solid fa-language icon"></i>
+        <div class="content">
+            <div class="title">Choose language</div>
+            <div class="description">Choose your desired language</div>
+        </div>
+    </div>
+
+    <div class="step">
+        <i class="fa-solid fa-box-archive icon"></i>
+        <div class="content">
+            <div class="title">Choose edition</div>
+            <div class="description">Choose your desired edition</div>
+        </div>
+    </div>
+
+    <div class="step">
+        <i class="fa-solid fa-briefcase icon"></i>
+        <div class="content">
+            <div class="title">Summary</div>
+            <div class="description">Review your selection and choose the download method</div>
+        </div>
+    </div>
+</div>
+
+
+<h4 class="ui horizontal divider">
+    Build information</h4>
+
+<div class="ui four columns mobile stackable centered grid" style="margin-top: 1em;">
+    <div class="column">
+        <h4 class="ui center aligned tiny icon header">
+            <i class="fa-brands fa-microsoft icon"></i>
+            <div class="content">
+                Build                <div class="sub header">26200.10251</div>
+            </div>
+        </h4>
+    </div>
+
+    <div class="column">
+        <h4 class="ui center aligned tiny icon header">
+            <i class="fa-solid fa-microchip icon"></i>
+            <div class="content">
+                Architecture                <div class="sub header">arm64</div>
+            </div>
+        </h4>
+    </div>
+
+    <div class="column">
+        <h4 class="ui center aligned tiny icon header">
+            <i class="fa-solid fa-people-group icon"></i>
+            <div class="content">
+                Channel                <div class="sub header">Retail</div>
+            </div>
+        </h4>
+    </div>
+
+    <div class="column">
+        <h4 class="ui center aligned tiny icon header">
+            <i class="fa-solid fa-calendar icon"></i>
+            <div class="content">
+                Date added                <div class="sub header">
+                                            2026-12-10 18:46:25 UTC                                    </div>
+            </div>
+        </h4>
+    </div>
+</div>
+                <div class="ui center aligned container footer">
+                    <div class="ui divider"></div>
+                    <p>
+                        
+                        
+                        © 2026 UUP dump authors. <b>Web</b> 86bce41 /
+                        <b>API</b> <a href="https://git.uupdump.net/uup-dump/api/commit/7386a277aa8656fb6f8210d4b5731a44acaac30b">7386a27</a> /
+                        <b>contrib</b> <a href="https://git.uupdump.net/uup-dump/contrib/commit/a490774ed33c3e8362b1487903e6531cb5958c49">a490774</a> /
+                        <b>misc</b> <a href="https://git.uupdump.net/uup-dump/misc/commit/fc15c32d529fa3f217809db505d9f0a2f1cb3644">fc15c32</a>                        <br>
+
+                        <span class="info">
+                            We are not affiliated with Microsoft Corporation. All product names used herein are trademarks of their respective owners and are used for informational purposes only.<br>
+                            <b>UUP dump has no mirror sites; any site claiming to be one is a fake using our assets without authorization.</b>
+                        </span>
+                                            </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="ui normal mini modal select-language">
+            <div class="header">
+                Please select your language            </div>
+
+            <div class="content">
+                <p><a class="change-language" lang-select="en-us" href><span class="us flag"></span>English (United States)</a></p>            </div>
+
+            <div class="actions">
+                <div class="ui ok button">
+                    <i class="fa-solid fa-xmark icon"></i>
+                    Cancel                </div>
+            </div>
+        </div>
+
+        <div class="ui normal mini modal select-theme">
+            <div class="header">
+                Select theme            </div>
+
+            <div class="content">
+                <p><a class="ui primary fluid labeled icon button change-theme" theme-select="auto" href>
+                    <i class="fa-solid fa-wand-magic-sparkles icon"></i>
+                    Automatic                </a></p>
+
+                <div class="ui divider"></div>
+
+                <p><a class="ui fluid labeled icon button change-theme" theme-select="light" href>
+                    <i class="fa-solid fa-sun icon"></i>
+                    Light                </a></p>
+
+                <p><a class="ui fluid labeled icon button change-theme" theme-select="dark" href>
+                    <i class="fa-solid fa-moon icon"></i>
+                    Dark                </a></p>
+
+                <p><a class="ui fluid labeled icon button change-theme" theme-select="legacy" href>
+                    <i class="fa-solid fa-clock-rotate-left icon"></i>
+                    Legacy                </a></p>
+            </div>
+
+            <div class="actions">
+                <div class="ui ok button">
+                    <i class="fa-solid fa-xmark icon"></i>
+                    Cancel                </div>
+            </div>
+        </div>
+    </body>
+</html>

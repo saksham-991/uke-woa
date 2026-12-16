@@ -1,0 +1,77 @@
+; SPDX-License-Identifier: MIT
+;
+; uke_qup_spi.inf
+; Clean-room SM7675 QUPv3 GENI SPI SpbCx Controller Driver for Xiaomi Pad 7 (xiaomi-uke)
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider    = %ProviderName%
+DriverVer   = 12/14/2026,1.0.0.20
+CatalogFile = uke_qup_spi.cat
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,
+
+[SourceDisksFiles]
+uke_qup_spi.sys = 1
+
+[ControlFlags]
+ExcludeFromSelect = *
+
+[Manufacturer]
+%ManufacturerName% = UkeQupSpiModels,NTarm64.10.0...16299
+
+[UkeQupSpiModels.NTarm64.10.0...16299]
+%UkeQupSpi.DeviceDesc% = UkeQupSpi_Inst, ACPI\UKES0004
+
+[UkeQupSpi_Inst.NT]
+CopyFiles = UkeQupSpi_CopyFiles
+AddProperty = WDTFSOCDeviceCategory
+
+[WDTFSOCDeviceCategory]
+{5D078032-6378-437B-8DA5-9B32B7CA3FDD},2,7,,2
+
+[UkeQupSpi_CopyFiles]
+uke_qup_spi.sys,,,0x00000100
+
+[UkeQupSpi_Inst.NT.HW]
+AddReg = UkeQupSpi_HW_AddReg
+
+[UkeQupSpi_HW_AddReg]
+; SPI4 GSIV 389 is the GENI completion interrupt, separate from TLMM.
+; Keep it on the boot CPU across idle and hibernate transitions.
+HKR, "Interrupt Management\Affinity Policy", DevicePolicy, 0x00010001, 4
+HKR, "Interrupt Management\Affinity Policy", AssignmentSetOverride, 0x00010001, 1
+HKR,"WDF","WdfDirectedPowerTransitionEnable",0x00010001,1
+HKR,"WDF","WdfDirectedPowerTransitionChildrenOptional",0x00010001,1
+
+[UkeQupSpi_Inst.NT.Services]
+AddService = uke_qup_spi, 0x00000002, UkeQupSpi_Service_Inst
+
+[UkeQupSpi_Service_Inst]
+DisplayName    = %UkeQupSpi.ServiceDesc%
+ServiceType    = 1 ; SERVICE_KERNEL_DRIVER
+StartType      = 3 ; SERVICE_DEMAND_START
+ErrorControl   = 1 ; SERVICE_ERROR_NORMAL
+ServiceBinary  = %13%\uke_qup_spi.sys
+Dependencies   = SpbCx
+
+[UkeQupSpi_Inst.NT.Wdf]
+KmdfService = uke_qup_spi, UkeQupSpi_WdfSect
+
+[UkeQupSpi_WdfSect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+ProviderName          = "UKE WoA Project"
+ManufacturerName      = "Xiaomi-UKE Community"
+DiskName              = "UKE SM7675 QUPv3 GENI SPI Driver Disk"
+UkeQupSpi.DeviceDesc  = "UKE SM7675 QUPv3 GENI SPI Controller"
+UkeQupSpi.ServiceDesc = "UKE SM7675 QUPv3 GENI SPI SpbCx Client Driver"
