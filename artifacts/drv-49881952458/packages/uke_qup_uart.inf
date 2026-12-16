@@ -1,0 +1,57 @@
+; SPDX-License-Identifier: MIT
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Ports
+ClassGuid   = {4D36E978-E325-11CE-BFC1-08002BE10318}
+Provider    = %ProviderName%
+DriverVer   = 12/14/2026,1.0.0.4
+CatalogFile = uke_qup_uart.cat
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,
+
+[SourceDisksFiles]
+uke_qup_uart.sys = 1
+
+[Manufacturer]
+%ProviderName% = Standard,NTARM64.10.0...16299
+
+[Standard.NTARM64.10.0...16299]
+%DeviceDesc% = UkeUart_Inst, ACPI\UKEU0006
+
+[UkeUart_Inst.NTARM64]
+CopyFiles = UkeUart_CopyFiles
+AddReg    = UkeUart_PortAddReg
+
+[UkeUart_CopyFiles]
+uke_qup_uart.sys
+
+[UkeUart_PortAddReg]
+HKR,,PortSubClass,1,01
+
+[UkeUart_Inst.NTARM64.Services]
+AddService = UkeQupUart, 0x00000002, UkeUart_Service_Inst
+
+[UkeUart_Service_Inst]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %13%\uke_qup_uart.sys
+Dependencies   = SerCx2
+
+[UkeUart_Inst.NTARM64.Wdf]
+KmdfService = UkeQupUart, UkeUart_WdfSect
+
+[UkeUart_WdfSect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+ProviderName = "UKE Cleanroom Project"
+DeviceDesc   = "UKE SM7675 QUPv3 GENI UART Controller"
+ServiceDesc  = "UKE SM7675 QUPv3 GENI UART SerCx2 Driver"
+DiskName     = "UKE Cleanroom QUPv3 UART Installation Media"

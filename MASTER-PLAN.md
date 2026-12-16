@@ -94,3 +94,29 @@ Consequences:
 5. **GPU**: `build-gpu.yml` builds `MuxYang/uke-woa-adreno732@7245002`
    (Adreno732.sys) unsigned; needs armasm64 + WDK 10.0.26100 headers on the
    runner; diagnostics step reports the exact missing path on failure.
+
+## PROGRESS LOG (2026-12-17, continuing)
+
+- **DRIVER PACKAGE: BUILT + SIGNED** (runs 49881952458 + 49884766506, both
+  green). MSVC 14.52.37025 auto-located via vswhere, WDK NuGet 10.0.26100.6584
+  SHA-verified, all components ok:true, Inf2Cat/InfVerif passed, ephemeral
+  self-signed test cert (PFX in artifact, pwd `uke-woa-test`). Includes
+  `uke_kbd.sys` (Pogo keyboard+touchpad) and `uke_qtee.sys` (auth transport).
+- **FD BUILD: COMPILES END-TO-END** (run 49884257298: "Success", "0050
+  Images Verified"). Only the final boot-image packing step exits nonzero on
+  the intentionally-absent device DTB — gated around in run 49887490032.
+- **DEVICE FIRMWARE COLLECTED (local-only, blobs/device-fw/, 97 files/35MB,
+  MANIFEST.sha256)**: full ADSP set, WiFi wpss+regdb+bd_o82, GPU
+  gmu/sqe/**ZAP** (/odm/firmware/gen71100_zap.mbn), QTEE devauth, BT
+  msbtfw12+msnv12, novatek touch fw (csot+tm), **fs19xx.fsm** (/odm/firmware).
+- **Pogo keyboard (`uke-kbd`, ACCEPTED on-device by upstream)**: driver built
+  and signed. Open item: `uke_nanosic_fw.bin` NOT present on the Android side
+  (searched /system /product /odm /vendor /data /persist, no dedicated
+  partition). Upstream docs say "from the Nanosic MCU package" — likely a
+  vendor update image, and possibly only needed for MCU reflash/update;
+  typing/touchpad/backlight were verified live by upstream with this driver.
+  Ask MuxYang via issue if needed.
+- **Binaries/uke extraction (real uke binaries from uefi_a.img)**: worker v1
+  died of context overflow; v2 relaunched with compact brief
+  (ses_d7f9d8201ffeCTNufq87gtVaZp). Probe result so far: not LZMA-alone;
+  MBN/FFS/raw-LZMA diagnosis ongoing.

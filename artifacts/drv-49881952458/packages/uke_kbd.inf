@@ -1,0 +1,81 @@
+; SPDX-License-Identifier: MIT
+;
+; uke_kbd.inf
+; Clean-room Nanosic 803 Pogo Keyboard + Touchpad VHF Driver for Xiaomi Pad 7 (xiaomi-uke)
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = HIDClass
+ClassGuid   = {745a17a0-74d3-11d0-b6fe-00a0c90f57da}
+Provider    = %ProviderName%
+DriverVer   = 12/14/2026,1.0.0.34
+CatalogFile = uke_kbd.cat
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,
+
+[SourceDisksFiles]
+uke_kbd.sys = 1
+
+[ControlFlags]
+ExcludeFromSelect = *
+
+[Manufacturer]
+%ManufacturerName% = UkeKbdModels,NTarm64.10.0...16299
+
+[UkeKbdModels.NTarm64.10.0...16299]
+%UkeKbd.DeviceDesc% = UkeKbd_Inst, ACPI\UKEK0001
+%UkeSlateBind.DeviceDesc% = UkeSlateBind_Inst, ACPI\UKES0060
+
+[UkeSlateBind_Inst.NT]
+Include = msgpiowin32.inf
+Needs   = GPIO_Inst_Sensors.NT
+
+[UkeSlateBind_Inst.NT.HW]
+Include = msgpiowin32.inf
+Needs   = GPIO_Inst_Sensors.NT.HW
+
+[UkeSlateBind_Inst.NT.Services]
+Include = msgpiowin32.inf
+Needs   = GPIO_Inst_Sensors.NT.Services
+
+[UkeKbd_Inst.NT]
+CopyFiles = UkeKbd_CopyFiles
+
+[UkeKbd_CopyFiles]
+uke_kbd.sys,,,0x00000100
+
+[UkeKbd_Inst.NT.HW]
+AddReg = UkeKbd_HW_AddReg
+
+[UkeKbd_HW_AddReg]
+HKR,,"LowerFilters",0x00010000,"vhf"
+
+[UkeKbd_Inst.NT.Services]
+AddService = uke_kbd, 0x00000002, UkeKbd_Service_Inst
+
+[UkeKbd_Service_Inst]
+DisplayName    = %UkeKbd.ServiceDesc%
+ServiceType    = 1 ; SERVICE_KERNEL_DRIVER
+StartType      = 3 ; SERVICE_DEMAND_START
+ErrorControl   = 1 ; SERVICE_ERROR_NORMAL
+ServiceBinary  = %13%\uke_kbd.sys
+
+[UkeKbd_Inst.NT.Wdf]
+KmdfService = uke_kbd, UkeKbd_WdfSect
+
+[UkeKbd_WdfSect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+ProviderName        = "UKE WoA Project"
+ManufacturerName    = "Xiaomi-UKE Community"
+DiskName            = "UKE Nanosic Pogo Keyboard HID Driver Disk"
+UkeKbd.DeviceDesc      = "UKE Nanosic Pogo Keyboard & Touchpad (VHF)"
+UkeKbd.ServiceDesc     = "UKE Nanosic Pogo Keyboard VHF Driver"
+UkeSlateBind.DeviceDesc = "GPIO Laptop or Slate Indicator Driver (UKE ACPI Binding)"

@@ -1,0 +1,61 @@
+; SPDX-License-Identifier: MIT
+;
+; uke_tsens.inf
+; Clean-room Qualcomm SM7675 35-Channel TSENS v2 Thermal Monitor Driver for Xiaomi Pad 7 (xiaomi-uke)
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider    = %ProviderName%
+CatalogFile = uke_tsens.cat
+DriverVer   = 12/10/2026,1.0.0.2
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,
+
+[SourceDisksFiles]
+uke_tsens.sys = 1
+
+[ControlFlags]
+ExcludeFromSelect = *
+
+[Manufacturer]
+%ManufacturerName% = UkeTsensModels,NTarm64.10.0...16299
+
+[UkeTsensModels.NTarm64.10.0...16299]
+%UkeTsens.DeviceDesc% = UkeTsens_Inst, ACPI\UKET0002
+
+[UkeTsens_Inst.NT]
+CopyFiles = UkeTsens_CopyFiles
+
+[UkeTsens_CopyFiles]
+uke_tsens.sys,,,0x00000100
+
+[UkeTsens_Inst.NT.Services]
+AddService = uke_tsens, 0x00000002, UkeTsens_Service_Inst
+
+[UkeTsens_Service_Inst]
+DisplayName    = %UkeTsens.ServiceDesc%
+ServiceType    = 1 ; SERVICE_KERNEL_DRIVER
+StartType      = 3 ; SERVICE_DEMAND_START
+ErrorControl   = 1 ; SERVICE_ERROR_NORMAL
+ServiceBinary  = %13%\uke_tsens.sys
+
+[UkeTsens_Inst.NT.Wdf]
+KmdfService = uke_tsens, UkeTsens_WdfSect
+
+[UkeTsens_wdfsect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+ProviderName        = "UKE WoA Project"
+ManufacturerName    = "Xiaomi-UKE Community"
+DiskName            = "UKE SM7675 TSENS Thermal Driver Disk"
+UkeTsens.DeviceDesc = "UKE SM7675 TSENS v2 Thermal Sensors (35-ch)"
+UkeTsens.ServiceDesc= "UKE SM7675 TSENS v2 KMDF Driver"

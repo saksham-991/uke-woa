@@ -197,7 +197,6 @@ jobs:
           CLANGPDB_AARCH64_PREFIX: aarch64-linux-gnu-
           UEFI_MODE: ${{ inputs.uefi_mode }}
         run: |
-          set -uo pipefail
           cd uefi
           # build_uefi.py compiles the FD (Success + Image Validation) but then
           # tries to pack the Android boot image, which needs
@@ -205,8 +204,10 @@ jobs:
           # device DTB must come from the user's own tablet and is packed
           # on-device, never shipped through CI). Its nonzero exit there is
           # EXPECTED; the FD artifact itself is gated in the next step.
-          python3 build_uefi.py -d uke -r "$UEFI_MODE" 2>&1 | tee "$RUNNER_TEMP/uefi-build.log"
-          rc=${PIPESTATUS[0]}
+          # NOTE: GitHub run steps start bash with -e; the || guard keeps the
+          # expected nonzero exit from killing the step before we classify it.
+          rc=0
+          python3 build_uefi.py -d uke -r "$UEFI_MODE" 2>&1 | tee "$RUNNER_TEMP/uefi-build.log" || rc=$?
           if [ "$rc" -ne 0 ]; then
             if grep -q "The Device DTB is Missing" "$RUNNER_TEMP/uefi-build.log"; then
               echo "::warning::build_uefi.py exited $rc on the device-DTB packing step (expected). FD validated next."

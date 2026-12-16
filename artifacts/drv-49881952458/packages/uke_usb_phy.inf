@@ -1,0 +1,68 @@
+; SPDX-License-Identifier: MIT
+;
+; uke_usb_phy.inf
+; Clean-room SM7675 USB Type-C PHY / SMMU / eUSB2 Repeater / WCD939x Companion Driver
+; for Xiaomi Pad 7 (xiaomi-uke)
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ProviderName%
+DriverVer   = 12/14/2026,1.0.0.15
+CatalogFile = uke_usb_phy.cat
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,
+
+[SourceDisksFiles]
+uke_usb_phy.sys = 1
+
+[ControlFlags]
+ExcludeFromSelect = *
+
+[Manufacturer]
+%ManufacturerName% = UkeUsbPhyModels,NTarm64.10.0...16299
+
+[UkeUsbPhyModels.NTarm64.10.0...16299]
+%UkeUsbPhy.DeviceDesc% = UkeUsbPhy_Inst, ACPI\UKEU0001
+
+[UkeUsbPhy_Inst.NT]
+CopyFiles = UkeUsbPhy_CopyFiles
+
+[UkeUsbPhy_CopyFiles]
+uke_usb_phy.sys,,,0x00000100
+
+[UkeUsbPhy_Inst.NT.HW]
+AddReg = UkeUsbPhy_Security_AddReg
+
+[UkeUsbPhy_Security_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[UkeUsbPhy_Inst.NT.Services]
+AddService = uke_usb_phy, 0x00000002, UkeUsbPhy_Service_Inst
+
+[UkeUsbPhy_Service_Inst]
+DisplayName    = %UkeUsbPhy.ServiceDesc%
+ServiceType    = 1 ; SERVICE_KERNEL_DRIVER
+StartType      = 3 ; SERVICE_DEMAND_START
+ErrorControl   = 1 ; SERVICE_ERROR_NORMAL
+ServiceBinary  = %13%\uke_usb_phy.sys
+
+[UkeUsbPhy_Inst.NT.Wdf]
+KmdfService = uke_usb_phy, UkeUsbPhy_WdfSect
+
+[UkeUsbPhy_WdfSect]
+KmdfLibraryVersion = 1.33
+
+[Strings]
+ProviderName           = "UKE WoA Project"
+ManufacturerName       = "Xiaomi-UKE Community"
+DiskName               = "UKE SM7675 USB Type-C PHY Companion Driver Disk"
+UkeUsbPhy.DeviceDesc   = "UKE SM7675 USB Type-C PHY & Switch Companion"
+UkeUsbPhy.ServiceDesc  = "UKE SM7675 USB Type-C PHY Companion Driver"

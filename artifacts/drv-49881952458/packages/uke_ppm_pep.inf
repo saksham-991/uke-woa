@@ -1,0 +1,177 @@
+; SPDX-License-Identifier: MIT
+;
+; uke_ppm_pep.inf
+; Xiaomi Pad 7 (SM7675 / xiaomi-uke) Native Windows PPM PEP Driver (WDM)
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ProviderName%
+DriverVer   = 12/13/2026,1.0.0.8
+CatalogFile = uke_ppm_pep.cat
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,
+
+[SourceDisksFiles]
+uke_ppm_pep.sys = 1
+
+[ControlFlags]
+ExcludeFromSelect = *
+
+[Manufacturer]
+%ManufacturerName% = UkePpmPepModels,NTarm64.10.0...16299
+
+[UkePpmPepModels.NTarm64.10.0...16299]
+%UkePpmPep.DeviceDesc% = UkePpmPep_Inst, ROOT\UKE_PPM_PEP
+
+[UkePpmPep_Inst.NT]
+CopyFiles = UkePpmPep_CopyFiles
+AddReg    = UkePpmPep_PowerModes_AddReg
+
+[UkePpmPep_CopyFiles]
+uke_ppm_pep.sys,,,0x00000100
+
+; SM7675 3-tier Windows 11 Power Mode Overlays (Best Power Efficiency / Balanced / Best Performance).
+; Written via OEM provisioning values (ProvAcSettingIndex / ProvDcSettingIndex) under
+; Control\Power\PowerSettings\SUB_PROCESSOR\*\DefaultPowerSchemeValues\<OverlayGUID> so:
+;  - Windows Settings -> Power & battery automatically exposes all 3 modes on driver install
+;    (both online pnputil /install and offline DISM /Add-Driver),
+;  - values survive powercfg /restoredefaultschemes while still allowing user overrides,
+;  - Class 0 = 3x Cortex-A520 (1901 MHz), Class 1 = 4x Cortex-A720 (2611 MHz) + 1x Cortex-X4 (2803 MHz).
+[UkePpmPep_PowerModes_AddReg]
+; --- Best Power Efficiency (961cc777-2547-4f9d-8174-7d86181b8a7a) ---
+HKLM,"%PPM_BASE%\36687f9e-e3a5-4dbf-b1dc-15eb381c6863\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,70
+HKLM,"%PPM_BASE%\36687f9e-e3a5-4dbf-b1dc-15eb381c6863\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,80
+HKLM,"%PPM_BASE%\36687f9e-e3a5-4dbf-b1dc-15eb381c6864\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,70
+HKLM,"%PPM_BASE%\36687f9e-e3a5-4dbf-b1dc-15eb381c6864\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,80
+HKLM,"%PPM_BASE%\93b8b6dc-0698-4d1c-9ee4-0644e900c85d\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,5
+HKLM,"%PPM_BASE%\93b8b6dc-0698-4d1c-9ee4-0644e900c85d\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,5
+HKLM,"%PPM_BASE%\bae08b81-2d5e-4688-ad6a-13243356654b\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,4
+HKLM,"%PPM_BASE%\bae08b81-2d5e-4688-ad6a-13243356654b\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,4
+HKLM,"%PPM_BASE%\465e1f50-b610-473a-ab58-00d1077dc418\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\465e1f50-b610-473a-ab58-00d1077dc418\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\465e1f50-b610-473a-ab58-00d1077dc419\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\465e1f50-b610-473a-ab58-00d1077dc419\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\40fbefc7-2e9d-4d25-a185-0cfd8574bac6\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\40fbefc7-2e9d-4d25-a185-0cfd8574bac6\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\40fbefc7-2e9d-4d25-a185-0cfd8574bac7\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\40fbefc7-2e9d-4d25-a185-0cfd8574bac7\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\06cadf0e-64ed-448a-8927-ce7bf90eb35d\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,95
+HKLM,"%PPM_BASE%\06cadf0e-64ed-448a-8927-ce7bf90eb35d\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,95
+HKLM,"%PPM_BASE%\06cadf0e-64ed-448a-8927-ce7bf90eb35e\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,95
+HKLM,"%PPM_BASE%\06cadf0e-64ed-448a-8927-ce7bf90eb35e\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,95
+HKLM,"%PPM_BASE%\12a0ab44-fe28-4fa9-b3bd-4b64f44960a6\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,45
+HKLM,"%PPM_BASE%\12a0ab44-fe28-4fa9-b3bd-4b64f44960a6\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,45
+HKLM,"%PPM_BASE%\12a0ab44-fe28-4fa9-b3bd-4b64f44960a7\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,45
+HKLM,"%PPM_BASE%\12a0ab44-fe28-4fa9-b3bd-4b64f44960a7\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,45
+HKLM,"%PPM_BASE%\984cf492-3bed-4488-a8f9-4286c97bf5aa\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\984cf492-3bed-4488-a8f9-4286c97bf5aa\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\984cf492-3bed-4488-a8f9-4286c97bf5ab\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\984cf492-3bed-4488-a8f9-4286c97bf5ab\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\d8edeb9b-95cf-4f95-a73c-b061973693c8\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,1
+HKLM,"%PPM_BASE%\d8edeb9b-95cf-4f95-a73c-b061973693c8\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,1
+HKLM,"%PPM_BASE%\d8edeb9b-95cf-4f95-a73c-b061973693c9\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,1
+HKLM,"%PPM_BASE%\d8edeb9b-95cf-4f95-a73c-b061973693c9\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,1
+HKLM,"%PPM_BASE%\bc5038f7-23e0-4960-96da-33abaf5935ec\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,90
+HKLM,"%PPM_BASE%\bc5038f7-23e0-4960-96da-33abaf5935ec\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,90
+HKLM,"%PPM_BASE%\bc5038f7-23e0-4960-96da-33abaf5935ed\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,75
+HKLM,"%PPM_BASE%\bc5038f7-23e0-4960-96da-33abaf5935ed\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,75
+HKLM,"%PPM_BASE%\893dee8e-2bef-41e0-89c6-b55d0929964c\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\893dee8e-2bef-41e0-89c6-b55d0929964c\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\893dee8e-2bef-41e0-89c6-b55d0929964d\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\893dee8e-2bef-41e0-89c6-b55d0929964d\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\1facfc65-a930-4bc5-9f38-504ec097bbc0\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,30
+HKLM,"%PPM_BASE%\1facfc65-a930-4bc5-9f38-504ec097bbc0\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,30
+HKLM,"%PPM_BASE%\0cc5b647-c1df-4637-891a-dec35c318584\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\0cc5b647-c1df-4637-891a-dec35c318584\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\94d3a615-a899-4ac5-ae2b-e4d8f634367f\DefaultPowerSchemeValues\%OV_EFF%",ProvAcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\94d3a615-a899-4ac5-ae2b-e4d8f634367f\DefaultPowerSchemeValues\%OV_EFF%",ProvDcSettingIndex,0x00010001,0
+
+; --- Best Performance (ded574b5-45a0-4f42-8737-46345c09c238) ---
+HKLM,"%PPM_BASE%\36687f9e-e3a5-4dbf-b1dc-15eb381c6863\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\36687f9e-e3a5-4dbf-b1dc-15eb381c6863\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,10
+HKLM,"%PPM_BASE%\36687f9e-e3a5-4dbf-b1dc-15eb381c6864\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\36687f9e-e3a5-4dbf-b1dc-15eb381c6864\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,10
+HKLM,"%PPM_BASE%\93b8b6dc-0698-4d1c-9ee4-0644e900c85d\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\93b8b6dc-0698-4d1c-9ee4-0644e900c85d\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\bae08b81-2d5e-4688-ad6a-13243356654b\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\bae08b81-2d5e-4688-ad6a-13243356654b\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\465e1f50-b610-473a-ab58-00d1077dc418\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\465e1f50-b610-473a-ab58-00d1077dc418\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\465e1f50-b610-473a-ab58-00d1077dc419\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\465e1f50-b610-473a-ab58-00d1077dc419\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,2
+HKLM,"%PPM_BASE%\40fbefc7-2e9d-4d25-a185-0cfd8574bac6\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\40fbefc7-2e9d-4d25-a185-0cfd8574bac6\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\40fbefc7-2e9d-4d25-a185-0cfd8574bac7\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\40fbefc7-2e9d-4d25-a185-0cfd8574bac7\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,0
+HKLM,"%PPM_BASE%\06cadf0e-64ed-448a-8927-ce7bf90eb35d\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,60
+HKLM,"%PPM_BASE%\06cadf0e-64ed-448a-8927-ce7bf90eb35d\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,60
+HKLM,"%PPM_BASE%\06cadf0e-64ed-448a-8927-ce7bf90eb35e\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,60
+HKLM,"%PPM_BASE%\06cadf0e-64ed-448a-8927-ce7bf90eb35e\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,60
+HKLM,"%PPM_BASE%\12a0ab44-fe28-4fa9-b3bd-4b64f44960a6\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,15
+HKLM,"%PPM_BASE%\12a0ab44-fe28-4fa9-b3bd-4b64f44960a6\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,15
+HKLM,"%PPM_BASE%\12a0ab44-fe28-4fa9-b3bd-4b64f44960a7\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,15
+HKLM,"%PPM_BASE%\12a0ab44-fe28-4fa9-b3bd-4b64f44960a7\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,15
+HKLM,"%PPM_BASE%\984cf492-3bed-4488-a8f9-4286c97bf5aa\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,1
+HKLM,"%PPM_BASE%\984cf492-3bed-4488-a8f9-4286c97bf5aa\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,1
+HKLM,"%PPM_BASE%\984cf492-3bed-4488-a8f9-4286c97bf5ab\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,1
+HKLM,"%PPM_BASE%\984cf492-3bed-4488-a8f9-4286c97bf5ab\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,1
+HKLM,"%PPM_BASE%\d8edeb9b-95cf-4f95-a73c-b061973693c8\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,4
+HKLM,"%PPM_BASE%\d8edeb9b-95cf-4f95-a73c-b061973693c8\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,4
+HKLM,"%PPM_BASE%\d8edeb9b-95cf-4f95-a73c-b061973693c9\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,4
+HKLM,"%PPM_BASE%\d8edeb9b-95cf-4f95-a73c-b061973693c9\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,4
+HKLM,"%PPM_BASE%\bc5038f7-23e0-4960-96da-33abaf5935ec\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,100
+HKLM,"%PPM_BASE%\bc5038f7-23e0-4960-96da-33abaf5935ec\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,100
+HKLM,"%PPM_BASE%\bc5038f7-23e0-4960-96da-33abaf5935ed\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,100
+HKLM,"%PPM_BASE%\bc5038f7-23e0-4960-96da-33abaf5935ed\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,100
+HKLM,"%PPM_BASE%\893dee8e-2bef-41e0-89c6-b55d0929964c\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,25
+HKLM,"%PPM_BASE%\893dee8e-2bef-41e0-89c6-b55d0929964c\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,15
+HKLM,"%PPM_BASE%\893dee8e-2bef-41e0-89c6-b55d0929964d\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,25
+HKLM,"%PPM_BASE%\893dee8e-2bef-41e0-89c6-b55d0929964d\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,15
+HKLM,"%PPM_BASE%\1facfc65-a930-4bc5-9f38-504ec097bbc0\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,80
+HKLM,"%PPM_BASE%\1facfc65-a930-4bc5-9f38-504ec097bbc0\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,80
+HKLM,"%PPM_BASE%\0cc5b647-c1df-4637-891a-dec35c318584\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,50
+HKLM,"%PPM_BASE%\0cc5b647-c1df-4637-891a-dec35c318584\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,25
+HKLM,"%PPM_BASE%\94d3a615-a899-4ac5-ae2b-e4d8f634367f\DefaultPowerSchemeValues\%OV_PERF%",ProvAcSettingIndex,0x00010001,1
+HKLM,"%PPM_BASE%\94d3a615-a899-4ac5-ae2b-e4d8f634367f\DefaultPowerSchemeValues\%OV_PERF%",ProvDcSettingIndex,0x00010001,1
+
+[UkePpmPep_Inst.NT.HW]
+AddReg = UkePpmPep_Security_AddReg
+
+[UkePpmPep_Security_AddReg]
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
+
+[UkePpmPep_Inst.NT.Services]
+AddService = uke_ppm_pep, 0x00000002, UkePpmPep_Service_Inst
+
+[UkePpmPep_Service_Inst]
+DisplayName    = %UkePpmPep.ServiceDesc%
+ServiceType    = 1 ; SERVICE_KERNEL_DRIVER
+StartType      = 1 ; SERVICE_SYSTEM_START (must register PEP before FxPPM initializes)
+ErrorControl   = 1 ; SERVICE_ERROR_NORMAL
+ServiceBinary  = %13%\uke_ppm_pep.sys
+LoadOrderGroup = System Bus Extender
+AddReg         = UkePpmPep_Params_AddReg
+
+[UkePpmPep_Params_AddReg]
+HKR,Parameters,ReadOnlyProbe,0x00010001,0
+HKR,Parameters,EnableWfiIdle,0x00010003,1
+HKR,Parameters,RequireRtcD3,0x00010003,0
+HKR,Parameters,EnableRpmhSleepSet,0x00010003,0
+
+[Strings]
+ProviderName          = "UKE WoA Project"
+ManufacturerName      = "Xiaomi-UKE Community"
+DiskName              = "UKE SM7675 Native PPM PEP Driver Disk"
+UkePpmPep.DeviceDesc  = "UKE SM7675 Native Processor Power Management PEP"
+UkePpmPep.ServiceDesc = "UKE SM7675 Native PPM PEP Driver"
+PPM_BASE              = "SYSTEM\CurrentControlSet\Control\Power\PowerSettings\54533251-82be-4824-96c1-47b60b740d00"
+OV_EFF                = "961cc777-2547-4f9d-8174-7d86181b8a7a"
+OV_PERF               = "ded574b5-45a0-4f42-8737-46345c09c238"
