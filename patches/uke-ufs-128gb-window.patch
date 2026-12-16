@@ -1,65 +1,8 @@
-Patch the uke-ufs storage miniport write window for the 128 GB Xiaomi Pad 7
-(SM7675) so Windows can actually write to its boot volume.
-
-Upstream facts (MuxYang/uke-woa-repository @ cb99120712972bd9bf387f4e9e4ce29d3ceb105d):
-
-  drivers/uke-ufs/src/uke_ufs_hw.h:90-94
-      /* Pad 7 UFS user-LUN layout, in native logical blocks. */
-      #define UFS_UKE_BLOCK_BYTES       4096u
-      #define UFS_UKE_WINDOWS_LUN      0u
-      #define UFS_UKE_WINDOWS_FIRST    32455424ull
-      #define UFS_UKE_WINDOWS_LAST     61949946ull
-
-  drivers/uke-ufs/src/uke_ufs_codec.c:449-452
-      int UkeUfsWriteWindowValid(uint32_t readOnlyMode, uint32_t lun,
-                                 uint64_t start, uint64_t end) {
-          return readOnlyMode == 0u && lun == UFS_UKE_WINDOWS_LUN &&
-                 start >= UFS_UKE_WINDOWS_FIRST && end <= UFS_UKE_WINDOWS_LAST
-                 && start < end;
-      }
-
-  drivers/uke-ufs/src/uke_ufs_hwinit.c:107-110
-      if (!UkeUfsWriteWindowValid(...)) { Ext->Config.ReadOnlyMode = 1u; }
-
-  drivers/uke-ufs/src/uke_ufs_hwinit.c:132-138 (registry parameters)
-      ReadOnlyMode (default 1), WriteAllowLun, WriteAllowStartLba,
-      WriteAllowEndLba
-
-  drivers/uke-ufs/README.md:16 documents the same closed interval.
-
-Why the upstream constants are wrong for THIS unit:
-32455424..61949946 is the 256 GB "sheng" layout. This tablet's user-LUN is
-125787176960 B = 30709760 logical blocks of 4096 B, last usable LBA 30709754.
-The upstream window therefore starts 6.66 GiB BEYOND this device's last usable
-LBA, so no configured interval can ever satisfy
-`start >= UFS_UKE_WINDOWS_FIRST && end <= UFS_UKE_WINDOWS_LAST`; the driver
-falls back to ReadOnlyMode=1 and Windows cannot write to C:.
-
-The replacement window is taken verbatim from upstream's own partition planner
-(MuxYang/uke-woa-tools scripts/release-fix/release_pack/flash_gpt.py, split()):
-
-      split(g, gib=52, android_bytes=0) on this device's real GPT gives
-        userdata 2961408 .. 17078015
-        esp      17078016 .. 17209087   (512 MiB)
-        msr      17209088 .. 17213183   (16 MiB)
-        win      17213184 .. 30709503
-        last usable LBA = 30709754
-
-So the write window is esp.start .. last usable LBA = 17078016 .. 30709754.
-
-This patch changes ONLY the two window constants. The host test
-(drivers/uke-ufs/tests/uke_ufs_host_test.c:154-155,234-235,252,281) references
-the macros symbolically, so it stays valid.
-
-IMPORTANT: the window is tied to the --win-gib value used at flash time. If you
-flash with a different size than 52 GiB, recompute both constants from
-flash_gpt.py split() and update this patch (and the registry values
-WriteAllowStartLba / WriteAllowEndLba) accordingly.
-
 diff --git a/drivers/uke-ufs/src/uke_ufs_hw.h b/drivers/uke-ufs/src/uke_ufs_hw.h
+index fb9487f..8a0288a 100644
 --- a/drivers/uke-ufs/src/uke_ufs_hw.h
 +++ b/drivers/uke-ufs/src/uke_ufs_hw.h
-@@ -90,8 +90,15 @@
+@@ -90,8 +90,16 @@ extern "C" {
  /* Pad 7 UFS user-LUN layout, in native logical blocks. */
  #define UFS_UKE_BLOCK_BYTES       4096u
  #define UFS_UKE_WINDOWS_LUN      0u
