@@ -1,0 +1,135 @@
+# .github/workflows/build-windows-media.yml
+# Produces the two remaining pieces needed to install Windows on the tablet:
+#   1. uke-win-media: install.wim (Windows 11 ARM64, multi-edition) via UUP dump
+#   2. uke-bcd-store: a ready-made BCD (testsigning on, recovery disabled)
+# Heavy download/convert runs on the runner only. No device access needed.
+name: Build Windows install media
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: "UUP build ID (empty = latest known good for uke: 26300-series)"
+        type: string
+        default: ""
+
+concurrency:
+  group: winmedia-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  win-media:
+    name: Windows 11 ARM64 install.wim (UUP)
+    runs-on: windows-latest
+    timeout-minutes: 240
+    steps:
+      - name: Fetch UUP conversion package (arm64, latest public build)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # uupdump API: newest arm64 build for the selected channel
+          $api = Invoke-RestMethod -Uri "https://api.uupdump.net/fetchupdate.php?id=&search=arm64&sortby=date" -ErrorAction SilentlyContinue
+          if (-not $api -or -not $api.response.updateId) {
+            # fallback: known build listing page scrape via fetchupdate without id
+            $api = Invoke-RestMethod -Uri "https://api.uupdump.net/listlangs.php?id=latest" -ErrorAction SkipHttpErrorCheck
+          }
+          # Robust path: use the documented quick-flow createpackage endpoint
+          $build = "${{ inputs.build_id }}"
+          $lang = "en-us"; $edition = "professional"
+          $enc = [System.Uri]::EscapeDataString
+          $url = "https://api.uupdump.net/createpackage.php?" +
+                 "id=$build&type=download&aria2=2&auto=1&updates=1&cleanup=1&lang=$lang&edition=$edition"
+          # If no explicit build id, discover one first:
+          if ([string]::IsNullOrWhiteSpace($build)) {
+            $page = Invoke-WebRequest -Uri "https://uupdump.net/fetchupd.php?arch=arm64&ring=retail" -UseBasicParsing
+            if ($page.Content -match 'fetchupd\.php\?s=[^"&]+&id=([0-9a-f\-]+)') { $build = $Matches[1] }
+            elseif ($page.Content -match 'id=([0-9a-f\-]{36})') { $build = $Matches[1] }
+            if ([string]::IsNullOrWhiteSpace($build)) { throw "could not discover latest arm64 build id from uupdump" }
+          }
+          Write-Host "UUP build: $build"
+          $pkg = Invoke-WebRequest -Uri ("https://api.uupdump.net/createpackage.php?id=$build" +
+                 "&type=download&aria2=2&auto=1&updates=1&cleanup=1&lang=$enc($lang)&edition=$enc($edition)") -UseBasicParsing
+          $zip = "$env:RUNNER_TEMP\uup.zip"
+          [System.IO.File]::WriteAllBytes($zip, $pkg.Content)
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\uup" -Force
+          Write-Host "conversion package staged"
+
+      - name: Convert to ISO / extract install.wim
+        shell: cmd
+        run: |
+          cd /d "%RUNNER_TEMP%\uup"
+          call convert_UUP.cmd "%RUNNER_TEMP%\ISO" convert 1
+          if errorlevel 1 exit /b 1
+          dir "%RUNNER_TEMP%\ISO"
+
+      - name: Harvest install.wim
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iso = Get-ChildItem "$env:RUNNER_TEMP\ISO" -Filter *.iso | Select-Object -First 1
+          if (-not $iso) { throw "no ISO produced" }
+          New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\out" | Out-Null
+          $mount = "$env:RUNNER_TEMP\mount"
+          New-Item -ItemType Directory -Force -Path $mount | Out-Null
+          Mount-WindowsImage -ImagePath $iso.FullName -Index 1 -Path $mount -ReadOnly
+          # essential offline driver staging source: boot mgfw + winsxs boot files live in the wim
+          Copy-Item "$mount\sources\install.wim" "$env:RUNNER_TEMP\out\install.wim" -ErrorAction SilentlyContinue
+          Dismount-WindowsImage -Path $mount -Discard
+          # extract install.wim straight from the ISO if not inside the mount
+          if (-not (Test-Path "$env:RUNNER_TEMP\out\install.wim")) {
+            $7z = (Get-Command 7z -ErrorAction SilentlyContinue).Source
+            if (-not $7z) { $7z = "$env:ProgramFiles\7-Zip\7z.exe" }
+            & $7z e $iso.FullName sources/install.wim -o"$env:RUNNER_TEMP\out" -y
+          }
+          if (-not (Test-Path "$env:RUNNER_TEMP\out\install.wim")) { throw "install.wim not harvested" }
+          Get-Item "$env:RUNNER_TEMP\out\install.wim" | Select-Object Name, Length
+          Set-Location "$env:RUNNER_TEMP\out"
+          (Get-FileHash install.wim -Algorithm SHA256).Hash.ToLower() + "  install.wim" | Set-Content SHA256SUMS
+          Get-Content SHA256SUMS
+
+      - name: Upload install.wim
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-media
+          path: ${{ runner.temp }}\out
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 0
+
+  bcd-store:
+    name: BCD store (testsigning, no recovery)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Generate BCD with bcdedit
+        shell: cmd
+        run: |
+          mkdir "%RUNNER_TEMP%\bcd"
+          cd /d "%RUNNER_TEMP%\bcd"
+          bcdedit /createstore BCD
+          bcdedit /store BCD /create {bootmgr} /d "Windows Boot Manager"
+          bcdedit /store BCD /set {bootmgr} device partition=X:
+          bcdedit /store BCD /set {bootmgr} timeout 5
+          for /f "tokens=2 delims={}" %%i in ('bcdedit /store BCD /create /d "Windows 11 (uke)" /application osloader') do set GUID={%%i}
+          bcdedit /store BCD /set %GUID% device partition=C:
+          bcdedit /store BCD /set %GUID% osdevice partition=C:
+          bcdedit /store BCD /set %GUID% path \Windows\system32\winload.efi
+          bcdedit /store BCD /set %GUID% systemroot \Windows
+          bcdedit /store BCD /set %GUID% testsigning on
+          bcdedit /store BCD /set %GUID% nointegritychecks on
+          bcdedit /store BCD /set %GUID% recoveryenabled no
+          bcdedit /store BCD /set {bootmgr} default %GUID%
+          bcdedit /store BCD /set {bootmgr} displayorder %GUID%
+          bcdedit /store BCD /enum
+          if errorlevel 1 exit /b 1
+
+      - name: Upload BCD
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-bcd-store
+          path: ${{ runner.temp }}\bcd\BCD
+          retention-days: 90
+          if-no-files-found: error
