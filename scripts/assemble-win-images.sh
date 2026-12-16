@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# assemble-win-images.sh -- build the flashable win.img + esp.img LOCALLY on the
+# tablet, using the same geometry upstream's flash.py/flash_gpt.py expect.
+#
+#   bash scripts/assemble-win-images.sh \
+#       --install-wim <install.wim> \
+#       --drivers <uke-driver-packages dir> \
+#       --firmware blobs/device-fw \
+#       --bcd <BCD file from CI> \
+#       --uefi-efi <boot-efi dir from CI> \
+#       --out /sdcard/Download/windows-uke \
+#       [--win-gib 52]
+#
+# Geometry comes from upstream flash_gpt.py split() run on THIS device's GPT
+# (dumped read-only to blobs/gpt-head.bin + gpt-tail.bin). Loop + NTFS mount
+# run under su (FUSE ntfs-3g verified on this device).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WIN_GIB=52
+INSTALL_WIM=""
+DRIVERS=""
+FIRMWARE="$ROOT/blobs/device-fw"
+BCD=""
+UEFI_EFI=""
+OUT="/sdcard/Download/windows-uke"
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --install-wim) INSTALL_WIM="$2"; shift 2;;
+        --drivers) DRIVERS="$2"; shift 2;;
+        --firmware) FIRMWARE="$2"; shift 2;;
+        --bcd) BCD="$2"; shift 2;;
+        --uefi-efi) UEFI_EFI="$2"; shift 2;;
+        --out) OUT="$2"; shift 2;;
+        --win-gib) WIN_GIB="$2"; shift 2;;
+        *) echo "unknown arg: $1"; exit 2;;
+    esac
+done
+[ -f "$INSTALL_WIM" ] || { echo "::error::--install-wim required"; exit 2; }
+[ -f "$BCD" ] || { echo "::error::--bcd required"; exit 2; }
+[ -d "$UEFI_EFI" ] || { echo "::error::--uefi-efi required"; exit 2; }
+mkdir -p "$OUT"
+
+# ---- geometry: upstream split() on the real GPT ---------------------------
+eval "$(python3 - "$ROOT" "$WIN_GIB" <<'PY'
+import sys, struct
+root, gib = sys.argv[1], int(sys.argv[2])
+sys.path.insert(0, root + '/repos/upstream-tools/scripts/release-fix/release_pack')
+import flash_gpt as fg
+S=4096; total=125787176960//S
+head=open(root+'/blobs/gpt-head.bin','rb').read(); tail=open(root+'/blobs/gpt-tail.bin','rb').read()
+first=struct.unpack_from('<Q',head,S+40)[0]; last=struct.unpack_from('<Q',head,S+48)[0]
+g=fg.GPT(total, head[:first*S], tail[len(tail)-(total-last-1)*S:])
+t=fg.split(g,gib,0)
+for k in ('userdata','esp','msr','win'):
+    p=t.parts[k]; print(f"P_{k.upper()}_START={p.start}; P_{k.upper()}_END={p.end}")
+print(f"P_LAST={t.last}")
+PY
+)"
+WIN_BYTES=$(( (P_WIN_END - P_WIN_START + 1) * 4096 ))
+ESP_BYTES=$(( (P_ESP_END - P_ESP_START + 1) * 4096 ))
+echo "win: $WIN_BYTES bytes | esp: $ESP_BYTES bytes | win partition ${P_WIN_START}..${P_WIN_END}"
+
+# ---- win.img ---------------------------------------------------------------
+WIN_IMG="$ROOT/tmp/win.img"
+rm -f "$WIN_IMG"
+truncate -s "$WIN_BYTES" "$WIN_IMG"
+mkntfs -F -q -L Windows "$WIN_IMG" 2>&1 | tail -1
+
+MNT="$ROOT/tmp/winmnt"
+mkdir -p "$MNT"
+su -c "
+set -e
+loop=\$(losetup -f --show '$WIN_IMG')
+echo \"loop=\$loop\"
+export LD_LIBRARY_PATH=/data/data/com.termux/files/usr/lib
+/data/data/com.termux/files/usr/bin/ntfs-3g \"\$loop\" '$MNT'
+" 
+trap 'su -c "umount $MNT; losetup -d \$(losetup -j '"$WIN_IMG"' | cut -d: -f1) 2>/dev/null" || true' EXIT
+
+echo "applying install.wim -> $MNT (this takes a while)"
+wimlib-imagex apply "$INSTALL_WIM" 1 "$MNT" 2>&1 | tail -3
+
+if [ -n "$DRIVERS" ]; then
+    echo "staging drivers"
+    mkdir -p "$MNT/Windows/System32/drivers"
+    find "$DRIVERS" -type f \( -name '*.sys' -o -name '*.inf' -o -name '*.cat' \) \
+        -exec cp -f {} "$MNT/Windows/System32/drivers/" \;
+    # keep the driver store layout too (pnputil-style inf dirs)
+    mkdir -p "$MNT/Windows/System32/DriverStore/FileRepository/uke-woa"
+    cp -a "$DRIVERS"/. "$MNT/Windows/System32/DriverStore/FileRepository/uke-woa/" 2>/dev/null || true
+fi
+
+if [ -d "$FIRMWARE" ]; then
+    echo "staging firmware (docs/firmware.md paths)"
+    D="$MNT/Windows/System32/drivers"
+    for pair in "uke_adsp:$D/uke_adsp" "uke_audio:$D/uke_audio" "uke_qtee:$D/uke_qtee" \
+                "uke_bt:$D" "uke_touch:$D" "adreno732:$D/adreno732"; do
+        src="${pair%%:*}"; dst="${pair#*:}"
+        [ -d "$FIRMWARE/$src" ] || continue
+        mkdir -p "$dst"
+        cp -a "$FIRMWARE/$src"/. "$dst/"
+    done
+    if [ -d "$FIRMWARE/uke_wpss" ]; then
+        mkdir -p "$MNT/Windows/UkeDrivers/uke_wpss/firmware"
+        cp -a "$FIRMWARE/uke_wpss"/. "$MNT/Windows/UkeDrivers/uke_wpss/firmware/"
+    fi
+fi
+
+sync
+echo "unmounting"
+su -c "umount $MNT"
+trap - EXIT
+su -c "losetup -d \$(losetup -j '$WIN_IMG' | cut -d: -f1) 2>/dev/null" || true
+echo "win.img ready: $(du -h --apparent-size "$WIN_IMG" | cut -f1) apparent, $(du -h "$WIN_IMG" | cut -f1) allocated"
+
+# ---- esp.img ---------------------------------------------------------------
+ESP_IMG="$ROOT/tmp/esp.img"
+rm -f "$ESP_IMG"
+ESP_SECTORS=$(( ESP_BYTES / 512 ))
+mformat -i "$ESP_IMG" -C -T "$ESP_SECTORS" -F -v ESP ::
+mcopy -i "$ESP_IMG" -s "$UEFI_EFI"/* ::
+mmd -i "$ESP_IMG" ::/EFI/Microsoft/Boot 2>/dev/null || true
+mcopy -i "$ESP_IMG" "$BCD" ::/EFI/Microsoft/Boot/BCD
+echo "esp.img ready: $(du -h "$ESP_IMG" | cut -f1)"
+
+# ---- deliver ---------------------------------------------------------------
+cp -f "$WIN_IMG" "$OUT/win.img"
+cp -f "$ESP_IMG" "$OUT/esp.img"
+( cd "$OUT" && sha256sum win.img esp.img | tee win-images.sha256 )
+echo "DONE -> $OUT/{win.img,esp.img}"

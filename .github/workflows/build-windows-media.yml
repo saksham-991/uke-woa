@@ -141,3 +141,38 @@ jobs:
       - name: Annotate failure
         if: failure()
         run: echo "::error title=Windows media build failed::Check the UUP discovery/download/convert steps; pass a known UUP UUID via build_id if listid discovery regresses."
+
+  bcd-store:
+    name: BCD store (testsigning, locate device)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Generate BCD with bcdedit
+        shell: cmd
+        run: |
+          mkdir "%RUNNER_TEMP%\bcd"
+          cd /d "%RUNNER_TEMP%\bcd"
+          bcdedit /createstore BCD
+          if errorlevel 1 exit /b 1
+          bcdedit /store BCD /create {bootmgr} /d "Windows Boot Manager"
+          bcdedit /store BCD /set {bootmgr} timeout 5
+          for /f "tokens=2 delims={}" %%i in ('bcdedit /store BCD /create /d "Windows 11 (uke)" /application osloader') do set LOADER={%%i}
+          bcdedit /store BCD /set %LOADER% device locate
+          bcdedit /store BCD /set %LOADER% osdevice locate
+          bcdedit /store BCD /set %LOADER% path \Windows\system32\winload.efi
+          bcdedit /store BCD /set %LOADER% systemroot \Windows
+          bcdedit /store BCD /set %LOADER% testsigning on
+          bcdedit /store BCD /set %LOADER% nointegritychecks on
+          bcdedit /store BCD /set %LOADER% recoveryenabled no
+          bcdedit /store BCD /set {bootmgr} default %LOADER%
+          bcdedit /store BCD /set {bootmgr} displayorder %LOADER%
+          bcdedit /store BCD /enum all
+          if errorlevel 1 exit /b 1
+
+      - name: Upload BCD
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-bcd-store
+          path: ${{ runner.temp }}\bcd\BCD
+          retention-days: 90
+          if-no-files-found: error
