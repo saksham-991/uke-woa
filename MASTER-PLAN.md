@@ -43,3 +43,10 @@ Waves of subagents, each with a disjoint scope, all confined to `~/woa-work/`.
 Each wave's outputs are cross-reviewed by the next wave; decisions on real forks are
 resolved by majority vote of the council. No stall: any blocked lane moves to its
 workaround row above.
+
+### Model policy (user mandate)
+
+Labor subagents MUST run on the free non-Nvidia models:
+- `opencode/subq-savant-1.4-free`
+- `opencode/muse-ember-1.1-free#max`
+Only the orchestrator (this session) stays on the main model for final judgment calls.
