@@ -61,13 +61,24 @@ jobs:
           # which sits 6.66 GiB beyond this tablet's last usable LBA (30709754)
           # -> UkeUfsWriteWindowValid() always fails -> ReadOnlyMode=1 -> Windows
           # cannot write to C:. Patch in the window produced by upstream's own
-          # flash_gpt.py split(gib=52). See patches/uke-ufs-128gb-window.patch.
+          # flash_gpt.py split(gib=52). Exact-match edit (CRLF-proof), the
+          # rationale lives in woa-self/patches/uke-ufs-128gb-window.patch.
           cd uke-woa
-          # Windows checkout may have CRLF line endings; normalize the target
-          # file so the (LF) upstream patch applies.
-          sed -i 's/\r$//' drivers/uke-ufs/src/uke_ufs_hw.h
-          git apply --check "$GITHUB_WORKSPACE/woa-self/patches/uke-ufs-128gb-window.patch"
-          git apply "$GITHUB_WORKSPACE/woa-self/patches/uke-ufs-128gb-window.patch"
+          python - <<'PY'
+          import sys
+          p = 'drivers/uke-ufs/src/uke_ufs_hw.h'
+          s = open(p, 'rb').read().decode()
+          old_first = '#define UFS_UKE_WINDOWS_FIRST    32455424ull'
+          old_last  = '#define UFS_UKE_WINDOWS_LAST     61949946ull'
+          new_first = '#define UFS_UKE_WINDOWS_FIRST    17078016ull'
+          new_last  = '#define UFS_UKE_WINDOWS_LAST     30709754ull'
+          if new_first in s and new_last in s:
+              print('already patched'); sys.exit(0)
+          assert s.count(old_first) == 1 and s.count(old_last) == 1, 'upstream window lines not found exactly once'
+          s = s.replace(old_first, new_first).replace(old_last, new_last)
+          open(p, 'w', newline='').write(s)
+          print('patched 128 GB write window: 17078016..30709754')
+          PY
           grep -n "UFS_UKE_WINDOWS_FIRST\|UFS_UKE_WINDOWS_LAST" drivers/uke-ufs/src/uke_ufs_hw.h
 
       - name: Set up Python
