@@ -18,8 +18,15 @@ FB="${FASTBOOT:-fastboot}"
 
 need() { [ -f "$DIR/$1" ] || { echo "missing $DIR/$1"; exit 2; }; }
 need esp.img
-need win.img
 need boot-uke-bootb.img
+if [ ! -f "$DIR/win.img" ] && [ -f "$DIR/win-img/win.img.7z.001" ]; then
+    echo "preparing win.img from the compressed kit"
+    command -v 7z >/dev/null || command -v 7zz >/dev/null || { echo "need 7-Zip"; exit 2; }
+    cat "$DIR"/win-img/win.img.7z.0* > "$DIR/win.img.7z"
+    ( cd "$DIR" && (7z x -y win.img.7z win.img || 7zz x -y win.img.7z win.img) >/dev/null )
+    rm -f "$DIR/win.img.7z"
+fi
+need win.img
 
 echo "== device =="
 $FB devices
