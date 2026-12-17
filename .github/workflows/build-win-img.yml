@@ -209,10 +209,23 @@ jobs:
           $vhd = "$env:RUNNER_TEMP\win.vhd"
           Dismount-DiskImage -ImagePath $vhd | Out-Null
           Start-Sleep -Seconds 2
-          # Fixed VHD = raw disk image + 512-byte footer at the end.
+          # Fixed VHD = raw disk image + 512-byte footer at the end, and the
+          # disk is MBR-partitioned -- strip BOTH so win.img is a pure NTFS
+          # volume (flashing it into the win GPT partition otherwise puts an
+          # MBR inside the volume and Windows cannot boot it).
           $raw = "$env:RUNNER_TEMP\win.img"
-          $len = (Get-Item $vhd).Length - 512
-          $in = [IO.File]::OpenRead($vhd); $out = [IO.File]::Create($raw)
+          $in = [IO.File]::OpenRead($vhd)
+          try {
+            $mbr = New-Object byte[] 512
+            [void]$in.Read($mbr, 0, 512)
+            $startLba = [BitConverter]::ToUInt32($mbr, 446 + 8)
+            if ($mbr[510] -ne 0x55 -or $mbr[511] -ne 0xAA) { throw 'no MBR signature in VHD' }
+            $offset = [int64]$startLba * 512
+            Write-Host "MBR partition 1 starts at $offset bytes -- stripping"
+            $in.Seek($offset, [IO.SeekOrigin]::Begin) | Out-Null
+            $len = (Get-Item $vhd).Length - 512 - $offset
+          } catch { $in.Close(); throw }
+          $out = [IO.File]::Create($raw)
           try {
             $buf = New-Object byte[] (64MB); $left = $len
             while ($left -gt 0) {
