@@ -196,3 +196,15 @@ independent); slot finishing `finish('dual')` is UNVERIFIED IN REPO
   Firmware is staged AFTERWARDS on the tablet (stage-firmware-winimg.sh).
 - Remaining after win.img lands: rejoin volumes -> 7z extract -> stage
   firmware -> verify 4 rounds -> deliver -> READY.md.
+
+## FINAL DELIVERY (2026-12-17, sealed)
+
+- Kit complete in /sdcard/Download/windows-uke/: esp.img, boot-uke-bootb.img,
+  win-img/win.img.7z.001+002 (raw sha f61dc50e...6ecaac), drivers/, gpu/,
+  RESTORE images, READY.md, steps.md, FINAL.sha256.
+- Delivered 7z volumes re-tested from /sdcard: CRC OK.
+- win/esp/boot kit: 107 checks x 4 rounds, 0 failed.
+- ROM extractor verified against the real global fastboot ROM by streaming
+  (vendor_boot.img extracted end-to-end, VNDRBOOT magic; no full download).
+- Remaining, both requiring the user: backup before the destructive
+  repartition, and (optional) consent to stage uefi_a.img for a real-binary FD.

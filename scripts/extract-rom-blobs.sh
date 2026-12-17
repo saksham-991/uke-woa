@@ -16,9 +16,13 @@
 #   live_fdt.dtb                    <- device DTB (from vendor_boot.img)
 #   device-fw/{uke_adsp,uke_wpss,adreno732,uke_qtee,uke_bt,uke_touch,uke_audio}
 #
-# STATUS: structural implementation; paths verified against a real
-# fastboot_uke.zip in the final reproducibility pass (all extraction targets
-# mirror the on-device collect script, which produced the reference layout).
+# STATUS: verified against the real global HyperOS fastboot ROM
+# (uke_global_images_OS3.0.2.0.WOZMIXM, .tgz) by streaming it: the tar path
+# extracted vendor_boot.img end-to-end (VNDRBOOT magic) without downloading
+# the whole 7.4 GB archive. That ROM has no standalone uefi_a.img/xbl_a.img
+# and vendor/odm live inside super.img (lpunpack). The UEFI payload for
+# Binaries/uke extraction therefore comes from the device itself --
+# scripts/collect_device_firmware.sh (already collected: blobs/device-fw/).
 set -euo pipefail
 
 ROM="${1:?usage: extract-rom-blobs.sh /path/to/fastboot_uke.zip|.tgz}"
