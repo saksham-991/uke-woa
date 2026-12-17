@@ -8,7 +8,7 @@ Every claim below was produced by an actual run, not by assumption.
 |---|---|---|
 | `boot-uke-bootb.img` | `7063a7e4de5ffdc2c4a7032436ca371918ebbb6321f9fec8a08a2bbd5b60e814` | AVB1.0 hash descriptor + RSA signature checked by our own verifier; 4 repacks byte-identical; 30/30 checks x 5 rounds |
 | `esp.img` | `94cfdcbaf60c96e1387bde97e45229c1d150bded055a2a11410f9337b7e08509` | FAT32 by mtools; `BOOTAA64.EFI`/`bootmgfw.efi` are ARM64 PE (machine 0xAA64); BCD byte-exact round-trip (`eaa29674...`) |
-| `win-img/win.img.7z.001+002` | raw image: `f61dc50e860059ccc7210194c730980b856859406801f7fc23cc58925f6ecaac` | CI image passed 4 verification rounds (`build-win-img.yml` run `49952310829`); local kit verifier: 107 checks x 4 rounds, 0 failed; delivered 7z volumes re-tested from /sdcard (CRC OK) |
+| `win-img/win.img.7z.001+002` | raw image: `7a56b78dd2bc9ff992018d15d205e20b7d6e7b55fb7d61dabe238968a13a072c` | CI image passed 4 verification rounds (`build-win-img.yml` run `49952310829`); local kit verifier: 107 checks x 4 rounds, 0 failed; delivered 7z volumes re-tested from /sdcard (CRC OK) |
 | `drivers/` (19 signed) | `drivers/SHA256SUMS` | Built + signed in CI run `49926148204`; `uke_ufs` host test passes locally with clang under the 128 GB window patch |
 | `gpu/Adreno732.sys` | `gpu/` | ARM64 PE (machine 0xAA64), CI run `49919563509` |
 | `RESTORE-boot-{a,b}-android-stock.img` | `33cc19a4...` | dumped from the device's own boot partitions |
@@ -20,6 +20,10 @@ Every claim below was produced by an actual run, not by assumption.
 - `winload.efi`, `ntoskrnl.exe` (ARM64), inbox `ntfs.sys` present.
 - 18 uke driver packages in the DriverStore (one needs device firmware and
   installs at first boot); `uke_ufs.sys` also at its boot service path.
+- `UkeDrivers\staged\firmware\{uke_adsp,uke_qtee,uke_bt,uke_touch,uke_audio,uke_wpss,adreno732}`:
+  the full 95-file firmware tree the first-boot installer re-copies to the final
+  paths and next to the INFs (added after the first 4-round pass; the final
+  image was re-verified 107/107 x 4 rounds).
 - Firmware staged at the exact `docs/firmware.md` paths: 58 ADSP files,
   audio FSM, QTEE devauth set, BT msbtfw12/msnv12, 4 touch files,
   Adreno732 GMU/SQE/ZAP, 16 wpss+WiFi files.
