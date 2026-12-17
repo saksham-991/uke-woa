@@ -19,7 +19,9 @@ Assets (uploaded from the tablet on 2026-12-17):
 
 ## Free file hoster: win.img (too large for GitHub)
 
-- `win.img.7z.001` + `win.img.7z.002` -> link in `win.img.download` (same folder).
+- `win.img.7z.001` + `win.img.7z.002` -> https://gofile.io/d/B3UkSnML (same folder;
+  both uploads md5-verified against the local volumes: .001 `ce0cb1d0...`,
+  .002 `a4ed9e4a...`).
 - The two volumes decompress to `win.img`
   (`sha256 7a56b78dd2bc9ff992018d15d205e20b7d6e7b55fb7d61dabe238968a13a072c`).
 - Gofile anonymous uploads expire after inactivity (~10 days). Re-upload the

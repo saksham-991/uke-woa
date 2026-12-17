@@ -102,3 +102,22 @@ ESP file paths/BCD contents, driver install order, QEMU smoke result, the
 "256 GB sheng" window provenance, `fastboot --set-active=b`, slot finishing
 (`flash_device.py` unpublished), total-block count (device fact), and the
 pogo keyboard MCU firmware mapping. Details: `agent_continue/BLOCKERS.md`.
+
+## Boot-chain audit (2026-12-17, round 4)
+
+- `boot-uke-bootb.img` payload decoded: v4 header; kernel = gzip(BootShim +
+  SILICIUM_UEFI.fd) + device DTB (`d00dfeed`). The gzip member decompresses
+  EXACTLY to `BootShim.bin + SILICIUM_UEFI.fd` from CI run `49890284120`
+  (chain of custody: CI artifact -> boot_b image -> delivered file).
+- AVB0 header fully parsed: descriptors off=0 sz=360, rollback_index=0,
+  flags=0, release `avbtool 1.4.0`; auth hash = sha256(header+aux) and the
+  PKCS#1 v1.5 RSA-2048 signature verifies.
+- BCD device elements are `locate` (location-independent, build-bcd.yml) --
+  no GPT-GUID dependency, so a fresh GPT write cannot invalidate them.
+- SYSTEM hive inside win.img: `uke_ufs` Start=0, Group=SCSI Miniport,
+  Parameters\Device ReadOnlyMode=0 + window applied.
+- Kit audit notes: 19/19 `.sys` carry embedded Authenticode signatures;
+  `uke_bt` has no `.cat` (embedded signature only). The kit ships the TEST
+  signing key `uke-woa-test-signer.pfx` (pwd `uke-woa-test`) -- test-only.
+- uke_ufs has no `CriticalDeviceDatabase` entry (its INF defines none;
+  upstream architecture.md:50 mentions CDD binding) -> UNVERIFIED IN REPO.

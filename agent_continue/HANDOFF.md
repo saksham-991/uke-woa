@@ -87,7 +87,11 @@ All of the following were **re-checked from the delivered bytes**, not trusted f
    (96 MiB, identical, kernel 33.7 MiB) and the delivered RESTORE copies match by
    SHA256. Restore path: `fastboot flash boot_b RESTORE-boot-b-android-stock.img`.
    `vbmeta` is not touched by the flash sequence (no backup needed).
-9. **QEMU smoke** (TCG): the FD's SEC TE entry (0xD650A038) executes in a stub
+9. **Boot-chain custody**: the boot_b kernel payload decompresses exactly to
+   `BootShim.bin + SILICIUM_UEFI.fd` (CI run 49890284120); the AVB0 header's
+   hash descriptor and full RSA-2048 signature verify; the BCD is
+   location-independent (`locate`), so a fresh GPT write cannot invalidate it.
+10. **QEMU smoke** (TCG): the FD's SEC TE entry (0xD650A038) executes in a stub
    (`-M virt,secure=on -cpu max`) for 25 s at EL3 with zero CPU exceptions. A full
    UEFI run is impossible in QEMU here: the FD loads at 0xD6500000, RAM must exceed
    the FD base+size (1 GiB cap is not enough).
