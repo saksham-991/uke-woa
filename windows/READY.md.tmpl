@@ -1,0 +1,36 @@
+# READY -- Windows 11 ARM64 flash kit for Xiaomi Pad 7 (uke)
+
+Generated: <DATE>
+
+## Files in this folder
+
+| File | Size | SHA256 |
+|---|---|---|
+| win.img | <WIN_SIZE> | <WIN_SHA> |
+| esp.img | <ESP_SIZE> | <ESP_SHA> |
+| boot-uke-bootb.img | 96 MiB | <BOOT_SHA> |
+| drivers/ | 19 signed drivers + test-signer PFX | see drivers/SHA256SUMS |
+| gpu/ | Adreno732.sys + INF | <GPU_SHA> |
+
+## Verification (run on the tablet before delivery)
+
+- verify_win_images.py: 4 rounds x <N> checks -- ALL PASS
+- boot-uke-bootb.img: AVB hash + RSA signature verified, 4x repack deterministic
+- upstream GPT validators: stock -> target transition VALID (flash_gpt.py related())
+
+## What happens at install (all set up already)
+
+The win.img already contains:
+- Windows 11 ARM64 25H2 (UUP official media), edition Professional
+- all 19 signed uke drivers + firmware at the exact docs/firmware.md paths
+- unattend.xml: first logon runs install-woa.ps1 (finishes driver install,
+  sets the uke_ufs write window, GPU parameters)
+- BCD (in esp.img): testsigning + nointegritychecks on, locate devices
+
+## Your steps
+
+See steps.md -- the short version:
+1. Flash esp.img, win.img, boot-uke-bootb.img (PC-side, fastboot order is
+   fixed: esp -> win -> boot_b).
+2. Switch slot A->B from Android (KSU module ksu-uke-boot-windows).
+3. First boot 2-4 min, then OOBE.
