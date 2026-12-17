@@ -42,7 +42,8 @@ the tablet's GPT (see `scripts/preflight.py`):
 ## Known fixes required to reach this state (all upstream-cited)
 
 1. `uke_ufs` write window was the 256 GB "sheng" layout `32455424..61949946`
-   -- beyond this unit's last usable LBA. Patched to `17078016..30709754`
+   -- beyond this unit's last usable LBA. Patched to `win.start..last`
+   `17213184..30709754` (ESP excluded, per architecture.md:50)
    (upstream `split()` math), host test + INF defaults included
    (`scripts/patch_uke_ufs.py`, idempotent).
 2. `win.img` must be a pure NTFS volume: the CI VHD is MBR-partitioned, so
@@ -63,3 +64,41 @@ only prove the load-address limitation.) On-device boot is the definitive test.
   (UNVERIFIED IN REPO); the repo-verified slot switch is the KSU module.
 - Real-binary FD rebuild -- needs the device's 5 MB `uefi_a.img` to be
   readable by CI (currently blocked by the no-blobs rule).
+
+## Independent re-audit (2026-12-17, from the delivered bytes)
+
+The kit was re-verified by a second pass that did not trust earlier notes:
+
+- `win.img` archive: streaming `7zz | sha256sum` of the delivered volumes =
+  `7a56b78d...a072c` = `win-img/win.img.sha256` (MATCH).
+- `boot-uke-bootb.img`: AVB footer parsed big-endian (AOSP field order):
+  `AVBf` v1.0, `original_image_size = vbmeta_offset = 2,179,072`,
+  `vbmeta_size = 1472`; `AVB0` SHA256_RSA2048, rollback_index 0, release
+  `avbtool 1.4.0`; hash descriptor `boot` digest MATCH and the full
+  PKCS#1 v1.5 RSA-2048 signature verifies against the embedded public key.
+- `esp.img`: FAT32; `bootaa64.efi` + `bootmgfw.efi` ARM64 PE; BCD parses
+  (python-registry): `Windows Boot Manager` -> `\Windows\system32\winload.efi`.
+- `win.img` NTFS probes: winload.efi / ntoskrnl.exe / ntfs.sys / uke_ufs.sys /
+  bootmgfw.efi all ARM64 PE (0xAA64).
+- ADSP: `adsp.mdt` has 53 phdrs; ph[24] and ph[51] are BSS (`filesz=0`) ->
+  no `adsp.b24`/`adsp.b51` exist; 58 files is the complete set (upstream
+  `firmware.md:13` uses an ellipsis, not a count).
+- `uke_ufs` window: upstream `architecture.md:50` keeps ESP outside the
+  write window; the repo now uses `win.start..last` = `17213184..30709754`.
+  The delivered INF/SYS carry the superset `17078016..30709754` (still valid:
+  `UkeUfsWriteWindowValid` checks against the compiled ceiling);
+  `install-woa.ps1` applies the corrected window at first boot.
+- `devauth.mbn`: the delivered image only staged the split `.mdt/.bNN` set;
+  upstream `uke_qtee` loads one flat `<AppName>.mbn` (`uke_qtee.c:1093`, 256 KB
+  cap `:25`, ELF64 check `:1111`). `scripts/build_flat_mbn.py` reassembles it
+  (rule validated against a genuine stock flat mbn) -> 147,544 B ELF64,
+  sha256 `86fa56bf...dfc5`. After injecting it into the extracted image
+  (`WIN-IMG-PATCH/`), the full ladder re-ran: **111 checks x 4 rounds, 0 failed**
+  (log: `agent_continue/LOGS/verify-win-img-patched-111x4.log`).
+
+### Items marked UNVERIFIED IN REPO (no upstream source documents them)
+
+ESP file paths/BCD contents, driver install order, QEMU smoke result, the
+"256 GB sheng" window provenance, `fastboot --set-active=b`, slot finishing
+(`flash_device.py` unpublished), total-block count (device fact), and the
+pogo keyboard MCU firmware mapping. Details: `agent_continue/BLOCKERS.md`.

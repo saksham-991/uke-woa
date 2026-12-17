@@ -1,0 +1,56 @@
+# .github/workflows/build-bcd.yml
+# Generates the BCD store for the uke Windows ESP (testsigning + no integrity
+# checks + no recovery), with location-independent "locate" device elements so
+# the store is not tied to any machine's disk signatures.
+name: Build BCD store
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bcd-store:
+    name: BCD store (testsigning, locate device)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Generate BCD with bcdedit
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = "$env:RUNNER_TEMP\bcd"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Set-Location $dir
+          function BE([string[]]$argv) {
+            $out = & bcdedit @argv 2>&1 | Out-String
+            $out.Trim() | Write-Host
+            if ($LASTEXITCODE -ne 0) { throw "bcdedit $($argv -join ' ') failed: $out" }
+            return $out
+          }
+          BE /createstore, 'BCD' | Out-Null
+          BE /store, 'BCD', /create, '{bootmgr}', /d, '"Windows Boot Manager"' | Out-Null
+          BE /store, 'BCD', /set, '{bootmgr}', timeout, '5' | Out-Null
+          $out = BE /store, 'BCD', /create, /d, '"Windows 11 (uke)"', /application, osloader
+          $loader = [regex]::Match($out, '\{[0-9a-fA-F\-]+\}').Value
+          if ($loader -notmatch '^\{[0-9a-fA-F\-]{36}\}$') { throw "could not parse loader GUID from: $out" }
+          Write-Host "loader GUID: $loader"
+          foreach ($kv in @(
+              @('device', 'locate'), @('osdevice', 'locate'),
+              @('path', '\Windows\system32\winload.efi'), @('systemroot', '\Windows'),
+              @('testsigning', 'on'), @('nointegritychecks', 'on'),
+              @('recoveryenabled', 'no'))) {
+            BE /store, 'BCD', /set, $loader, $kv[0], $kv[1] | Out-Null
+          }
+          BE /store, 'BCD', /set, '{bootmgr}', default, $loader | Out-Null
+          BE /store, 'BCD', /set, '{bootmgr}', displayorder, $loader | Out-Null
+          BE /store, 'BCD', /enum, all | Out-Null
+
+      - name: Upload BCD
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-bcd-store
+          path: ${{ runner.temp }}\bcd\BCD
+          retention-days: 90
+          if-no-files-found: error

@@ -1,0 +1,175 @@
+# .github/workflows/build-drivers.yml
+# Builds the complete WOA driver package for uke (Xiaomi Pad 7, SM7675) from
+# MuxYang's device-verified source tree, on a hosted Windows runner.
+#
+# REVISION 2026-12-17: replaces the hand-rolled MSVC/WDK discovery (which kept
+# failing to locate the ARM64 toolset) with a mirror of upstream's Phase 0 gate
+# (MuxYang/uke-woa-repository .github/workflows/ci-baseline.yml, ARM64 job
+# green on windows-latest): pinned WDK NuGet 10.0.26100.6584 (SHA-256
+# verified) + tools/uke_build.py --build-all. MSVC is auto-located via vswhere.
+# Heavy builds never run on the tablet.
+name: Build WOA driver package
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-drivers.yml"
+      - "scripts/**"
+  workflow_dispatch:
+    inputs:
+      uke_repo_ref:
+        description: "Commit SHA of MuxYang/uke-woa-repository to build"
+        type: string
+        default: "cb99120712972bd9bf387f4e9e4ce29d3ceb105d"
+
+concurrency:
+  group: drivers-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false   # driver builds are long; never cancel them on push
+
+permissions:
+  contents: read
+
+jobs:
+  build-drivers:
+    name: ARM64 WDK driver build (MuxYang source)
+    runs-on: windows-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout MuxYang/uke-woa-repository (pinned)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: MuxYang/uke-woa-repository
+          ref: ${{ inputs.uke_repo_ref || 'cb99120712972bd9bf387f4e9e4ce29d3ceb105d' }}
+          path: uke-woa
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout this repo (patches)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: woa-self
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Patch uke-ufs write window for the 128 GB unit
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Upstream hard-codes the 256 GB "sheng" window (32455424..61949946),
+          # which sits 6.66 GiB beyond this tablet's last usable LBA (30709754)
+          # -> UkeUfsWriteWindowValid() always fails -> ReadOnlyMode=1 -> Windows
+          # cannot write to C:. The window below is from upstream's own
+          # flash_gpt.py split(gib=52) on this device's real GPT. The script
+          # also retargets the host test's CDB literals to the macros; the test
+          # was verified to pass locally with clang (idempotent).
+          python woa-self/scripts/patch_uke_ufs.py uke-woa/drivers/uke-ufs
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Cache pinned WDK NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}\uke-wdk-26100-6584
+          key: uke-wdk-10.0.26100.6584-v1
+
+      - name: Build all drivers (host tests + InfVerif + UFS import gate)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location uke-woa
+          $wdkDir = "$env:RUNNER_TEMP\uke-wdk-26100-6584"
+          $artDir = "$env:RUNNER_TEMP\uke-ci-artifacts"
+          New-Item -ItemType Directory -Force -Path $artDir | Out-Null
+          # Mirrors upstream ci-baseline.yml (minus --clean-out: we need the
+          # harvested packages, and minus compdb export: not needed here).
+          python tools/uke_build.py `
+            --fetch-wdk "$wdkDir" `
+            --build-all `
+            --check-ufs-imports `
+            --check-inf `
+            --verify-thp-offline `
+            --report "$artDir\build-report.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Collect driver packages + report
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $artDir = "$env:RUNNER_TEMP\uke-ci-artifacts"
+          $pkgDir = Join-Path $artDir 'packages'
+          New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
+          $files = Get-ChildItem -Path 'uke-woa\drivers' -Recurse -File |
+            Where-Object { $_.FullName -match '\\out\\pkg\\' }
+          if (-not $files) { throw 'no driver packages found under drivers/*/out/pkg' }
+          foreach ($f in $files) { Copy-Item $f.FullName -Destination $pkgDir -Force }
+          Copy-Item (Join-Path $artDir 'build-report.json') $pkgDir -Force
+          $sums = Get-ChildItem $pkgDir -File | Sort-Object Name | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+          }
+          Set-Content -Path (Join-Path $pkgDir 'SHA256SUMS') -Value ($sums -join "`n")
+          Write-Host "collected $($files.Count) package files"
+          Get-Content (Join-Path $pkgDir 'SHA256SUMS')
+
+      - name: Test-sign SYS/CAT with ephemeral self-signed cert
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Ephemeral CodeSigning cert (test signing ONLY, valid 2 years).
+          # The user imports uke-woa-test-signer.pfx into the device's
+          # ROOT + TrustedPublisher stores and enables testsigning (their
+          # docs/build.md policy: no project keys are ever distributed --
+          # this cert is generated fresh in every run).
+          $pkgDir = "$env:RUNNER_TEMP\uke-ci-artifacts\packages"
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert `
+            -Subject 'CN=uke-woa-test' -KeyUsage DigitalSignature `
+            -FriendlyName 'uke-woa ephemeral test signer' `
+            -CertStoreLocation 'Cert:\CurrentUser\My' `
+            -NotAfter (Get-Date).AddYears(2)
+          $pfxPath = Join-Path $pkgDir 'uke-woa-test-signer.pfx'
+          $pfxPwd = ConvertTo-SecureString -String 'uke-woa-test' -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath $pfxPath -Password $pfxPwd | Out-Null
+          Write-Host "cert thumbprint: $($cert.Thumbprint)"
+          $signtool = @(Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue) +
+                       @(Get-ChildItem "$env:RUNNER_TEMP\uke-wdk-26100-6584" -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue) |
+            Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
+          if (-not $signtool) { throw 'signtool.exe not found (system Kits + fetched WDK searched)' }
+          Write-Host "signtool: $($signtool.FullName)"
+          $targets = Get-ChildItem $pkgDir -File | Where-Object { $_.Extension -in '.sys', '.cat' }
+          foreach ($f in $targets) {
+            & $signtool.FullName sign /fd SHA256 /f $pfxPath /p 'uke-woa-test' `
+              /tr http://timestamp.digicert.com /td SHA256 $f.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed on $($f.Name)" }
+          }
+          Write-Host "signed $($targets.Count) binaries"
+          # regenerate SHA256SUMS (contents changed by signing)
+          $sums = Get-ChildItem $pkgDir -File | Sort-Object Name | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+          }
+          Set-Content -Path (Join-Path $pkgDir 'SHA256SUMS') -Value ($sums -join "`n")
+          Get-Content (Join-Path $pkgDir 'SHA256SUMS')
+
+      - name: Upload driver packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-driver-packages
+          path: ${{ runner.temp }}\uke-ci-artifacts\packages
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Upload build report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-driver-report-${{ github.run_id }}
+          path: ${{ runner.temp }}\uke-ci-artifacts\build-report.json
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Annotate failure
+        if: failure()
+        run: echo "::error title=Driver build failed::See the job log; upstream reference is MuxYang/uke-woa-repository@${{ inputs.uke_repo_ref }}, tools/uke_build.py."

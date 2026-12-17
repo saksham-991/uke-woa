@@ -1,0 +1,319 @@
+# .github/workflows/build-win-img.yml
+# Builds win.img (NTFS image with Windows 11 ARM64 + uke drivers/firmware)
+# on a Windows runner with native DISM/NTFS support, verifies it 4 rounds,
+# and uploads compressed volumes. The ESP (small) is built on the tablet.
+#
+# Inputs (all optional -- defaults resolve to the latest successful runs):
+#   media_run_id / driver_run_id / bcd_run_id
+#   img_gib: NTFS image size (>= Windows content, default 29)
+name: Build Windows NTFS image
+
+on:
+  workflow_dispatch:
+    inputs:
+      media_run_id:
+        description: "Run ID of Build Windows install media (blank = latest success)"
+        type: string
+        default: ""
+      driver_run_id:
+        description: "Run ID of Build WOA driver package (blank = latest success)"
+        type: string
+        default: ""
+      img_gib:
+        description: "NTFS image size in GiB (default 29)"
+        type: string
+        default: "29"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: win-img-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  win-img:
+    name: win.img (DISM on NTFS, 4-round verified)
+    runs-on: windows-latest
+    timeout-minutes: 240
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout this repo (staging scripts)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Resolve source run IDs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Latest([string]$wf) {
+            $r = gh run list --repo "$env:GITHUB_REPOSITORY" --workflow $wf --status success --limit 1 --json databaseId | ConvertFrom-Json
+            if (-not $r) { throw "no successful run of $wf" }
+            return $r[0].databaseId
+          }
+          $media = "${{ inputs.media_run_id }}"; if (-not $media) { $media = Latest 'build-windows-media.yml' }
+          $drv   = "${{ inputs.driver_run_id }}"; if (-not $drv) { $drv = Latest 'build-drivers.yml' }
+          $bcd = Latest 'build-bcd.yml'
+          Write-Host "media=$media driver=$drv bcd=$bcd"
+          "MEDIA_RUN=$media" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "DRV_RUN=$drv"   | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "BCD_RUN=$bcd"   | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Download media, drivers, BCD artifacts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh run download $env:MEDIA_RUN --repo "$env:GITHUB_REPOSITORY" -n uke-win-media -D "$env:RUNNER_TEMP\media"
+          if ($LASTEXITCODE) { throw 'media artifact download failed' }
+          gh run download $env:DRV_RUN --repo "$env:GITHUB_REPOSITORY" -n uke-driver-packages -D "$env:RUNNER_TEMP\drv"
+          if ($LASTEXITCODE) { throw 'driver artifact download failed' }
+          gh run download $env:BCD_RUN --repo "$env:GITHUB_REPOSITORY" -n uke-bcd-store -D "$env:RUNNER_TEMP\bcd"
+          if ($LASTEXITCODE) { throw 'bcd artifact download failed' }
+          Get-ChildItem "$env:RUNNER_TEMP\media" | Select-Object Name, Length | Format-Table
+
+      - name: Rejoin install.wim
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $parts = Get-ChildItem "$env:RUNNER_TEMP\media" -Filter 'install.wim.part*' | Sort-Object Name
+          if (-not $parts) { throw 'no install.wim parts' }
+          $out = [System.IO.File]::Create("$env:RUNNER_TEMP\install.wim")
+          try {
+            foreach ($p in $parts) {
+              $in = [System.IO.File]::OpenRead($p.FullName)
+              try { $in.CopyTo($out) } finally { $in.Close() }
+            }
+          } finally { $out.Close() }
+          $wim = Get-Item "$env:RUNNER_TEMP\install.wim"
+          Write-Host "install.wim: $($wim.Length) bytes"
+          if ($wim.Length -lt 1GB) { throw 'install.wim suspiciously small' }
+
+      - name: Create + format the NTFS VHD
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $gib = [int]"${{ inputs.img_gib }}"
+          if ($gib -lt 16) { throw 'img_gib must be >= 16 (upstream WIN_IMAGE minimum)' }
+          $vhd = "$env:RUNNER_TEMP\win.vhd"
+          New-VHD -Path $vhd -SizeBytes ($gib * 1GB) -Fixed | Out-Null
+          $disk = Mount-DiskImage -ImagePath $vhd -PassThru
+          Start-Sleep -Seconds 2
+          $d = $disk | Get-Disk
+          Initialize-Disk -Number $d.Number -PartitionStyle MBR
+          $p = New-Partition -DiskNumber $d.Number -UseMaximumSize -DriveLetter W
+          Format-Volume -Partition $p -FileSystem NTFS -NewFileSystemLabel 'Windows' -Confirm:$false | Out-Null
+          Write-Host "NTFS ready on W:"
+
+      - name: Apply Windows image (DISM)
+        shell: cmd
+        run: |
+          dism /Apply-Image /ImageFile:%RUNNER_TEMP%\install.wim /Index:1 /ApplyDir:W:\
+          if errorlevel 1 exit /b 1
+
+      - name: Inject uke drivers (offline DISM, firmware-free set only)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Some INFs reference device firmware (e.g. uke_bt needs msbtfw12.mbn,
+          # uke_wpss needs wpss.*) that must never leave the tablet. Those are
+          # installed at first boot by unattend -> install-woa.ps1, where the
+          # firmware IS staged. Here inject only INFs whose every
+          # [SourceDisksFiles] entry exists in the driver folder.
+          $drv = "$env:RUNNER_TEMP\drv"
+          $injected = 0; $skipped = @()
+          foreach ($inf in Get-ChildItem $drv -Filter *.inf) {
+            $text = Get-Content $inf.FullName -Raw
+            $sds = [regex]::Match($text, '(?ms)^\[SourceDisksFiles\](.*?)(?=^\[|\z)')
+            $needed = @()
+            if ($sds.Success) {
+              foreach ($line in ($sds.Groups[1].Value -split "`r?`n")) {
+                $t = $line.Trim()
+                if (-not $t -or $t.StartsWith(';')) { continue }
+                $needed += ($t -split '=')[0].Trim()
+              }
+            }
+            $missing = @($needed | Where-Object { $_ -and -not (Test-Path (Join-Path $drv $_)) })
+            if ($missing.Count) {
+              $skipped += "$($inf.Name) (needs: $($missing -join ', '))"
+              continue
+            }
+            dism /Image:W:\ /Add-Driver "/Driver:$($inf.FullName)" /ForceUnsigned
+            if ($LASTEXITCODE) { throw "dism failed for $($inf.Name)" }
+            $injected++
+          }
+          Write-Host "injected: $injected"
+          $skipped | ForEach-Object { Write-Host "deferred to first boot: $_" }
+          if ($skipped.Count) {
+            $skipped -join "`n" | Set-Content "$env:RUNNER_TEMP\deferred-drivers.txt"
+          }
+
+      - name: Stage installer and unattend
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $w = 'W:'
+          # Device firmware is NOT staged here: it must never leave the tablet
+          # (it is copied into win.img by scripts/stage-firmware-winimg.sh on
+          # the device, which mounts this image read-write once).
+          New-Item -ItemType Directory -Force -Path "$w\UkeDrivers\staged" | Out-Null
+          # uke_ufs is the BOOT storage miniport: keep its binary at the service
+          # path too (PnP would copy it there at install; boot needs it early).
+          Copy-Item "$env:RUNNER_TEMP\drv\uke_ufs.sys" "$w\Windows\System32\drivers\uke_ufs.sys" -Force
+          Copy-Item "$env:RUNNER_TEMP\drv\*" "$w\UkeDrivers\staged\drivers" -Force -Recurse -ErrorAction SilentlyContinue
+          Copy-Item .\windows\install-woa.ps1 "$w\UkeDrivers\install-woa.ps1" -Force
+          New-Item -ItemType Directory -Force -Path "$w\Windows\Panther" | Out-Null
+          Copy-Item .\windows\unattend.xml "$w\Windows\Panther\unattend.xml" -Force
+          Write-Host "staged firmware/installer/unattend"
+
+      - name: Verification round 1-4 (mounted image checks)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $w = 'W:'
+          $checks = @(
+            @{ n = 'winload.efi';     p = "$w\Windows\System32\winload.efi" },
+            @{ n = 'ntoskrnl.exe';    p = "$w\Windows\System32\ntoskrnl.exe" },
+            @{ n = 'ntfs.sys';        p = "$w\Windows\System32\drivers\ntfs.sys" },
+            @{ n = 'unattend.xml';   p = "$w\Windows\Panther\unattend.xml" }
+          )
+          # Offline-injected drivers live in the DriverStore (copied to
+          # drivers\ by PnP at install, not by DISM) -- search there.
+          $store = "$w\Windows\System32\DriverStore\FileRepository"
+          $storeChecks = @('uke_ufs.sys', 'uke_kbd.sys', 'uke_soc_arb.sys', 'uke_qtee.sys')
+          for ($r = 1; $r -le 4; $r++) {
+            foreach ($c in $checks) {
+              if (-not (Test-Path $c.p)) { throw "round $r`: missing $($c.n) at $($c.p)" }
+            }
+            foreach ($sc in $storeChecks) {
+              $hit = Get-ChildItem $store -Recurse -Filter $sc -ErrorAction SilentlyContinue | Select-Object -First 1
+              if (-not $hit) { throw "round $r`: $sc not in DriverStore" }
+            }
+            $nfiles = (Get-ChildItem $w -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
+            if ($nfiles -lt 20000) { throw "round $r`: only $nfiles files -- image looks empty" }
+            $nk = Get-Item "$w\Windows\System32\ntoskrnl.exe"
+            $off = [BitConverter]::ToInt32([IO.File]::ReadAllBytes($nk.FullName)[0x3C..0x3F], 0)
+            $b = [IO.File]::ReadAllBytes($nk.FullName)
+            $machine = [BitConverter]::ToUInt16($b, $off + 4)
+            if ($machine -ne 0xAA64) { throw "round $r`: ntoskrnl machine=$('{0:X}' -f $machine) not ARM64" }
+            Write-Host "round $r`: PASS ($nfiles files, ARM64 kernel)"
+          }
+
+      - name: Dismount, strip VHD footer, compress + split
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vhd = "$env:RUNNER_TEMP\win.vhd"
+          Dismount-DiskImage -ImagePath $vhd | Out-Null
+          Start-Sleep -Seconds 2
+          # Fixed VHD = raw disk image + 512-byte footer at the end, and the
+          # disk is MBR-partitioned -- strip BOTH so win.img is a pure NTFS
+          # volume (flashing it into the win GPT partition otherwise puts an
+          # MBR inside the volume and Windows cannot boot it).
+          $raw = "$env:RUNNER_TEMP\win.img"
+          $in = [IO.File]::OpenRead($vhd)
+          try {
+            $mbr = New-Object byte[] 512
+            [void]$in.Read($mbr, 0, 512)
+            $startLba = [BitConverter]::ToUInt32($mbr, 446 + 8)
+            if ($mbr[510] -ne 0x55 -or $mbr[511] -ne 0xAA) { throw 'no MBR signature in VHD' }
+            $offset = [int64]$startLba * 512
+            Write-Host "MBR partition 1 starts at $offset bytes -- stripping"
+            $in.Seek($offset, [IO.SeekOrigin]::Begin) | Out-Null
+            $len = (Get-Item $vhd).Length - 512 - $offset
+          } catch { $in.Close(); throw }
+          $out = [IO.File]::Create($raw)
+          try {
+            $buf = New-Object byte[] (64MB); $left = $len
+            while ($left -gt 0) {
+              $want = if ($left -lt $buf.Length) { [int]$left } else { $buf.Length }
+              $n = $in.Read($buf, 0, $want)
+              if ($n -le 0) { throw 'unexpected EOF reading VHD' }
+              $out.Write($buf, 0, $n); $left -= $n
+            }
+          } finally { $in.Close(); $out.Close() }
+          Write-Host "raw win.img: $((Get-Item $raw).Length) bytes"
+          # tar+gzip via 7z volumes: 7z -mx1 keeps it fast; 3.8 GiB volumes so
+          # each artifact stays below the 10 GiB limit.
+          $sevenZip = "${env:ProgramFiles}\7-Zip\7z.exe"
+          & $sevenZip a -mx1 -v3800m "$env:RUNNER_TEMP\win.img.7z" $raw
+          if ($LASTEXITCODE) { throw '7z failed' }
+          Get-ChildItem "$env:RUNNER_TEMP\win.img.7z.*" | ForEach-Object { '{0}  {1} bytes' -f $_.Name, $_.Length }
+          (Get-FileHash $raw -Algorithm SHA256).Hash.ToLower() + "  win.img" | Set-Content "$env:RUNNER_TEMP\win.img.sha256"
+          Get-Content "$env:RUNNER_TEMP\win.img.sha256"
+
+      - name: Upload win.img volume 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-vol1
+          path: ${{ runner.temp }}\win.img.7z.001
+          if-no-files-found: ignore
+          retention-days: 90
+          compression-level: 0
+      - name: Upload win.img volume 2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-vol2
+          path: ${{ runner.temp }}\win.img.7z.002
+          if-no-files-found: ignore
+          retention-days: 90
+          compression-level: 0
+      - name: Upload win.img volume 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-vol3
+          path: ${{ runner.temp }}\win.img.7z.003
+          if-no-files-found: ignore
+          retention-days: 90
+          compression-level: 0
+      - name: Upload win.img volume 4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-vol4
+          path: ${{ runner.temp }}\win.img.7z.004
+          if-no-files-found: ignore
+          retention-days: 90
+          compression-level: 0
+      - name: Upload win.img volume 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-vol5
+          path: ${{ runner.temp }}\win.img.7z.005
+          if-no-files-found: ignore
+          retention-days: 90
+          compression-level: 0
+      - name: Upload win.img volume 6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-vol6
+          path: ${{ runner.temp }}\win.img.7z.006
+          if-no-files-found: ignore
+          retention-days: 90
+          compression-level: 0
+      - name: Upload win.img volume 7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-vol7
+          path: ${{ runner.temp }}\win.img.7z.007
+          if-no-files-found: ignore
+          retention-days: 90
+          compression-level: 0
+      - name: Upload win.img volume 8
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-vol8
+          path: ${{ runner.temp }}\win.img.7z.008
+          if-no-files-found: ignore
+          retention-days: 90
+          compression-level: 0
+      - name: Upload win.img checksum
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-sha
+          path: ${{ runner.temp }}\win.img.sha256
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0

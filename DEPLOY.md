@@ -23,8 +23,10 @@ Validated by `scripts/preflight.py` with upstream's own `GPT`/`split`/`related`:
     win      17213184..30709503
     last usable LBA 30709754
 
-The `uke_ufs` write window in the driver must cover `esp.start..last`
-(`17078016..30709754`) -- `scripts/patch_uke_ufs.py` patches the constants,
+The `uke_ufs` write window in the driver must cover `win.start..last`
+(`17213184..30709754`) -- ESP/MSR stay outside it, per upstream
+`docs/architecture.md:50` ("GPT, ESP, boot, and vendor partitions are outside
+its write window"). `scripts/patch_uke_ufs.py` patches the constants,
 the host test and the INF defaults (the upstream values were the 256 GB
 "sheng" window).
 
@@ -59,7 +61,9 @@ pnputil resolves `[SourceDisksFiles]` relative to the INF). The delivered
 win.img has that tree populated.
 
 GPU note: the upstream `Adreno732.inf` also lists user-mode DLLs that are not
-published, so the GPU package may not install at first boot; Windows then uses
+part of this repo's payload (upstream docs/gpu-port-status.md:65-68: they are
+built from the companion AGPL SharkyWoA UMD repositories), so the GPU package
+may not install at first boot; Windows then uses
 the basic display driver. The KMD itself (`Adreno732.sys`, ARM64) is in the
 image under `...\drivers\adreno732` with its firmware.
 

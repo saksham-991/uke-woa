@@ -6,8 +6,11 @@ Upstream (MuxYang/uke-woa-repository) hard-codes the 256 GB "sheng" window
 ends at LBA 30709754, so UkeUfsWriteWindowValid() can never succeed and the
 driver falls back to ReadOnlyMode=1 (Windows cannot write to C:).
 
-The replacement window is esp.start..last-usable-LBA produced by upstream's own
-flash_gpt.py split(gib=52) on this device's real GPT: 17078016..30709754.
+The replacement window is win.start..last-usable-LBA produced by upstream's own
+flash_gpt.py split(gib=52) on this device's real GPT: 17213184..30709754.
+Rationale for starting at win.start (not esp.start): upstream
+docs/architecture.md:50 states "The driver restricts writes to the Windows
+partition; GPT, ESP, boot, and vendor partitions are outside its write window."
 
 The host test (tests/uke_ufs_host_test.c) hard-codes CDB bytes derived from the
 old window; this script rewrites them to derive from the macros instead, so the
@@ -22,7 +25,7 @@ from pathlib import Path
 
 FIRST_OLD = "#define UFS_UKE_WINDOWS_FIRST    32455424ull"
 LAST_OLD = "#define UFS_UKE_WINDOWS_LAST     61949946ull"
-FIRST_NEW = "#define UFS_UKE_WINDOWS_FIRST    17078016ull"
+FIRST_NEW = "#define UFS_UKE_WINDOWS_FIRST    17213184ull"
 LAST_NEW = "#define UFS_UKE_WINDOWS_LAST     30709754ull"
 
 

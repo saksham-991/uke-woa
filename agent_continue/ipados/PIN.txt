@@ -1,0 +1,3 @@
+repo: https://github.com/Dev-Sak/UniXNU-uke.git
+HEAD: a995679 ci(linux): restore fileset reference from its artifact when available
+branch: main

@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 S = 4096
-TOTAL_BLOCKS = 125787176960 // S  # this 128 GB unit, 4Kn
+TOTAL_BLOCKS = 125787176960 // S  # this 128 GB unit, 4Kn -- DEVICE FACT, not upstream
 
 
 def main() -> int:
@@ -51,8 +51,9 @@ def main() -> int:
     fg.related(g, t)
     print("transition stock -> target: VALID (upstream related() passed)")
     print("\nNOTE: this validates GPT math only. The driver write window must cover "
-          f"esp.start..last = {t.parts['esp'].start}..{t.last} "
-          "(patched in patches/uke-ufs-128gb-window.patch).")
+          f"win.start..last = {t.parts['win'].start}..{t.last} "
+          "(patched in patches/uke-ufs-128gb-window.patch; ESP stays outside the "
+          "window per architecture.md:50).")
     return 0
 
 

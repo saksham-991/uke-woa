@@ -1,0 +1,523 @@
+# .github/workflows/build-bootimage.yml
+# Builds SILICIUM_UEFI.fd, packs an Android boot v4 image with the user's own DTB,
+# and verifies the packing determinism (4x repack).
+name: Build UEFI boot image
+
+on:
+  workflow_dispatch:
+    inputs:
+      uefi_mode:
+        description: "UEFI build mode"
+        type: choice
+        options: [DEBUG, RELEASE]
+        default: DEBUG
+      dtb_url:
+        description: "Public HTTPS URL of uke.dtb (takes precedence over the artifact source)"
+        type: string
+        default: ""
+      dtb_artifact_name:
+        description: "Artifact containing uke.dtb (used with dtb_run_id)"
+        type: string
+        default: uke-dtb
+      dtb_run_id:
+        description: "Run ID that produced the DTB artifact"
+        type: string
+        default: ""
+      firmware_artifact_name:
+        description: "Optional device firmware blobs for Binaries/uke (never committed)"
+        type: string
+        default: ""
+      firmware_run_id:
+        description: "Run ID that produced firmware_artifact_name"
+        type: string
+        default: ""
+      firmware_release_tag:
+        description: "Optional DRAFT release tag holding uefi_a.img (private staging; deleted after use)"
+        type: string
+        default: ""
+
+concurrency:
+  group: bootimage-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false     # manual runs produce artifacts; do not kill them
+
+permissions:
+  contents: read
+  actions: read                # cross-run artifact downloads (DTB / firmware)
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  uefi-fd:
+    name: Build SILICIUM_UEFI.fd (uke)
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+
+    steps:
+      - name: Checkout Mu-Silicium-uke (pinned; submodules pinned by gitlinks)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: MuxYang/Mu-Silicium-uke
+          ref: 739df8f9674268f9f167a7c53f81a0ddc8aef153
+          path: uefi
+          submodules: recursive
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout this repo (extraction scripts)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: woa-self
+          fetch-depth: 1
+          persist-credentials: false
+
+      # Priority order for Binaries/uke (never committed; runner-local only):
+      #   1. REAL uke binaries: firmware artifact contains uefi_a.img -> run
+      #      scripts/extract_uefi_binaries.py (the licensing-correct path per
+      #      README.uke.md: extract from the user's own stock firmware).
+      #   2. Pre-extracted tree shipped in the firmware artifact.
+      #   3. Legacy flat blob overlay.
+      #   4. Stopgap (no firmware supplied): Device-Binaries muyu (SM8635
+      #      sibling) tree + Xhci overlay from annibale/pagani. Binary-wrapper
+      #      INFs compile nothing, so this proves the FD build pipeline
+      #      end-to-end -- it is NOT a boot candidate (muyu is Windows-boot X).
+      - name: Provision Binaries/uke (extract > tree > flat > stopgap)
+        id: provision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FW_ARTIFACT: ${{ inputs.firmware_artifact_name }}
+          FW_RUN_ID: ${{ inputs.firmware_run_id }}
+          FW_RELEASE: ${{ inputs.firmware_release_tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p uefi/Binaries/uke
+          dst="$RUNNER_TEMP/firmware"
+          mkdir -p "$dst"
+          stopgap=false
+          source="none"
+          if [ -n "$FW_RELEASE" ]; then
+            # Draft release = private staging of the user's own uefi_a.img.
+            echo "Downloading firmware from draft release '$FW_RELEASE'"
+            gh release download "$FW_RELEASE" --repo "$GITHUB_REPOSITORY" -D "$dst" --clobber
+            source="release"
+          elif [ -n "$FW_ARTIFACT" ]; then
+            if [ -z "$FW_RUN_ID" ]; then
+              echo "::error::firmware_run_id is required when firmware_artifact_name is set"; exit 1
+            fi
+            gh run download "$FW_RUN_ID" --repo "$GITHUB_REPOSITORY" -n "$FW_ARTIFACT" -D "$dst"
+            source="artifact"
+          fi
+
+          if [ "$source" != "none" ]; then
+            if [ -z "$(find "$dst" -type f -print -quit)" ]; then
+              echo "::error::firmware source '$source' is empty"; exit 1
+            fi
+            if [ -f "$dst/uefi_a.img" ]; then
+              echo "Real uke firmware present -- running extractor"
+              if python3 woa-self/scripts/extract_uefi_binaries.py --input "$dst/uefi_a.img" --out-dir uefi/Binaries/uke; then
+                echo "Extraction succeeded -- using REAL uke binaries"
+              else
+                echo "::warning::extraction failed -- falling back to muyu stopgap"
+                rm -rf uefi/Binaries/uke; mkdir -p uefi/Binaries/uke; stopgap=true
+              fi
+            elif [ -d "$dst/Binaries/uke" ]; then
+              echo "Pre-extracted tree in firmware source -- using as-is"
+              cp -a "$dst/Binaries/uke/." uefi/Binaries/uke/
+            else
+              echo "Legacy flat blob overlay"
+              find "$dst" -type f -exec cp -v {} uefi/Binaries/uke/ \;
+            fi
+          else
+            stopgap=true
+          fi
+
+          if [ "$stopgap" = "true" ]; then
+            db="$RUNNER_TEMP/Device-Binaries"
+            git clone --depth 1 https://github.com/Project-Silicium/Device-Binaries.git "$db"
+            cp -a "$db/muyu/." uefi/Binaries/uke/
+            echo "STOPGAP: muyu tree (build-only; NOT a boot candidate)"
+          fi
+
+          # XhciDxe + XhciPciEmulationDxe are genuinely ABSENT from stock uke
+          # firmware (proved by the extraction wave: 114/116 refs, zero Xhci
+          # strings in 7 MB of decompressed FVs). Overlay them from a sibling
+          # device that ships them, in BOTH real-binary and stopgap paths.
+          db="$RUNNER_TEMP/Device-Binaries"
+          if [ ! -d "$db" ]; then
+            git clone --depth 1 https://github.com/Project-Silicium/Device-Binaries.git "$db"
+          fi
+          overlaid=""
+          for d in annibale pagani; do
+            if [ -d "$db/$d/QcomPkg/Drivers/XhciDxe" ]; then
+              for x in XhciDxe XhciPciEmulationDxe; do
+                cp -a "$db/$d/QcomPkg/Drivers/$x" uefi/Binaries/uke/QcomPkg/Drivers/
+              done
+              overlaid="$d"
+              break
+            fi
+          done
+          if [ -z "$overlaid" ]; then
+            echo "::error::no Xhci overlay source found (tried annibale, pagani)"; exit 1
+          fi
+          echo "Xhci overlay: '$overlaid' (stock uke has none)"
+
+          n_inf=$(find uefi/Binaries/uke -name '*.inf' | wc -l)
+          echo "Binaries/uke provisioned: $n_inf INF files (source=$source, stopgap=$stopgap)"
+          echo "stopgap=$stopgap" >> "$GITHUB_OUTPUT"
+
+      - name: Install UEFI build dependencies (clang/LLVM, EDK2 deps)
+        run: |
+          set -euo pipefail
+          python3 -c 'import sys, tomllib; assert sys.version_info >= (3,11), sys.version; print(sys.version)'
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential mono-devel lld uuid-dev nasm gcc-aarch64-linux-gnu \
+            python3-git python3-pip gettext locales gnupg ca-certificates \
+            clang llvm curl git acpica-tools
+          clang --version
+          # Mirrors setup_env.sh, but without CI_BUILD=true (no apt full-upgrade).
+          python3 -m pip install -r uefi/pip-requirements.txt \
+            || python3 -m pip install --break-system-packages -r uefi/pip-requirements.txt
+          python3 -m pip freeze > "$RUNNER_TEMP/uefi-pip-freeze.txt"
+
+      - name: Neutralize mu_nasm ext_dep (fall back to system nasm)
+        run: |
+          set -euo pipefail
+          # The SDE --update step fetches mu_nasm@20016.1.1 from Project Mu's Azure
+          # DevOps feed, which fails deterministically on GitHub-hosted runners.
+          # System nasm (installed above) is on PATH and sufficient for the uke build,
+          # so remove the ext_dep descriptor so the SDE skips the mu_nasm fetch.
+          f="uefi/Mu_Basecore/BaseTools/Bin/nasm_ext_dep.yaml"
+          if [ -f "$f" ]; then
+            echo "Removing $f (SDE would fetch mu_nasm from Azure DevOps, which fails on runners)"
+            rm -v "$f"
+          else
+            echo "::warning::$f not found; searching for nasm ext_dep descriptors"
+            find uefi -name 'nasm*ext_dep*.yaml' -print -delete 2>/dev/null || true
+          fi
+          if command -v nasm >/dev/null 2>&1; then
+            echo "system nasm on PATH:"; nasm -v | head -1
+          else
+            echo "::error::nasm not found on PATH after neutralizing mu_nasm ext_dep"; exit 1
+          fi
+
+      - name: Apply uke submodule patches + compile ACPI tables (README step 1)
+        run: |
+          set -euo pipefail
+          # MuxYang's documented build outline: apply_uke_patches.sh MUST run
+          # before build_uefi.py. It (1) applies Common/Mu + Mu_Basecore uke
+          # patches, (2) stages UkeUfsSnapshot into MsBootPolicy, (3) compiles
+          # ukePkg ASL -> .aml via iasl (UkeSsdtEmpty/UkeUfs/UkeUsb/
+          # UkeSensorHubRev57/UkePeripherals/UkeCpuCppc_amu), (4) generates the
+          # SM7675 PPTT.aml. Without this the FD build fails with
+          # "ukePkg/Acpi/UkeSsdtEmpty.aml is not found".
+          iasl -v | head -1
+          bash uefi/Resources/UkePatches/apply_uke_patches.sh 2>&1 | tee "$RUNNER_TEMP/uke-patches.log"
+          n_aml=$(find uefi/Platforms/Xiaomi/ukePkg/Acpi -name '*.aml' | wc -l)
+          echo "compiled ACPI tables: $n_aml .aml files"
+          if [ "$n_aml" -lt 7 ]; then
+            echo "::error::expected >=7 .aml tables in ukePkg/Acpi, got $n_aml"; exit 1
+          fi
+
+      - name: Build UEFI FD
+        env:
+          CLANGPDB_AARCH64_PREFIX: aarch64-linux-gnu-
+          UEFI_MODE: ${{ inputs.uefi_mode }}
+        run: |
+          cd uefi
+          # build_uefi.py compiles the FD (Success + Image Validation) but then
+          # tries to pack the Android boot image, which needs
+          # Resources/DTBs/uke.dtb -- device-owned, intentionally absent (the
+          # device DTB must come from the user's own tablet and is packed
+          # on-device, never shipped through CI). Its nonzero exit there is
+          # EXPECTED; the FD artifact itself is gated in the next step.
+          # NOTE: GitHub run steps start bash with -e; the || guard keeps the
+          # expected nonzero exit from killing the step before we classify it.
+          rc=0
+          python3 build_uefi.py -d uke -r "$UEFI_MODE" 2>&1 | tee "$RUNNER_TEMP/uefi-build.log" || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            if grep -q "The Device DTB is Missing" "$RUNNER_TEMP/uefi-build.log"; then
+              echo "::warning::build_uefi.py exited $rc on the device-DTB packing step (expected). FD validated next."
+            else
+              echo "::error::build_uefi.py exited $rc for an unexpected reason"; exit "$rc"
+            fi
+          fi
+
+      - name: Collect FD, BootShim and provenance
+        env:
+          UEFI_MODE: ${{ inputs.uefi_mode }}
+        run: |
+          set -euo pipefail
+          cd uefi
+          fd="Build/ukePkg/${UEFI_MODE}_CLANGPDB/FV/SILICIUM_UEFI.fd"
+          if [ ! -s "$fd" ]; then
+            echo "::error::SILICIUM_UEFI.fd missing -- UEFI build failed"; exit 1
+          fi
+          expected=$(python3 -c 'import tomllib;print(tomllib.load(open("Resources/Configs/uke.toml","rb"))["uefi_fd"]["size"])')
+          size=$(stat -c%s "$fd")
+          if [ "$size" -ne "$expected" ]; then
+            echo "::error::SILICIUM_UEFI.fd is $size bytes, expected $expected (Resources/Configs/uke.toml)"; exit 1
+          fi
+          out="$RUNNER_TEMP/uefi-out"
+          mkdir -p "$out"
+          cp "$fd" "$out/SILICIUM_UEFI.fd"
+          cp BootShim/BootShim.bin "$out/BootShim.bin"
+          if [ -f "$RUNNER_TEMP/firmware/SHA256SUMS" ]; then
+            cp "$RUNNER_TEMP/firmware/SHA256SUMS" "$out/firmware-SHA256SUMS"
+          fi
+          python3 - <<'PY'
+          import json, os, subprocess
+
+          def git_out(*args):
+              return subprocess.check_output(["git", *args], text=True)
+
+          origin = git_out("remote", "get-url", "origin").strip()
+          head = git_out("rev-parse", "HEAD").strip()
+          subs = []
+          for line in git_out("submodule", "status").splitlines():
+              marker = line[0] if line and line[0] in "+-U" else " "
+              sha, path = line[1:].split()[0:2]
+              subs.append({"path": path, "commit": sha,
+                           "state": {"-": "not-initialized", "+": "dirty", "U": "conflict"}.get(marker, "ok")})
+          out = os.path.join(os.environ["RUNNER_TEMP"], "uefi-out", "uefi-provenance.json")
+          with open(out, "w", encoding="utf-8") as f:
+              json.dump({"repo": origin, "commit": head,
+                         "mode": os.environ.get("UEFI_MODE"), "submodules": subs}, f, indent=2)
+          PY
+          cd "$out"
+          sha256sum SILICIUM_UEFI.fd BootShim.bin uefi-provenance.json > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload UEFI FD artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uefi-fd
+          path: ${{ runner.temp }}/uefi-out
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Upload UEFI build log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uefi-build-log-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/uefi-build.log
+            ${{ runner.temp }}/uefi-pip-freeze.txt
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Annotate failure
+        if: failure()
+        run: echo "::error title=UEFI build failed::See 'uefi-build-log-${{ github.run_id }}' and the FD size gate."
+
+  pack-bootimg:
+    name: Pack Android boot v4 image
+    needs: uefi-fd
+    # FD-only mode: packing is skipped unless a DTB source is supplied, so the
+    # heavy UEFI build can run and produce the FD artifact without exposing the
+    # device DTB to CI. Packing + verification then happen on-device (lightweight).
+    if: inputs.dtb_url != '' || inputs.dtb_run_id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Mu-Silicium-uke (mkbootimg, ramdisk; pinned)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: MuxYang/Mu-Silicium-uke
+          ref: 739df8f9674268f9f167a7c53f81a0ddc8aef153
+          path: uefi
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download UEFI FD artifact
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: uefi-fd
+          path: ${{ runner.temp }}/inputs/uefi
+
+      - name: Verify UEFI FD artifact checksums
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/inputs/uefi"
+          sha256sum -c SHA256SUMS
+
+      - name: Resolve device DTB (user-supplied, never committed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DTB_URL: ${{ inputs.dtb_url }}
+          DTB_ARTIFACT: ${{ inputs.dtb_artifact_name }}
+          DTB_RUN_ID: ${{ inputs.dtb_run_id }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/inputs/dtb"
+          mkdir -p "$dir"
+          if [ -n "$DTB_URL" ]; then
+            curl -fsSL --retry 3 --retry-delay 2 "$DTB_URL" -o "$dir/uke.dtb"
+          else
+            if [ -z "$DTB_RUN_ID" ]; then
+              echo "::error::Provide dtb_url, or dtb_run_id together with dtb_artifact_name"; exit 1
+            fi
+            gh run download "$DTB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n "$DTB_ARTIFACT" -D "$dir"
+            found=$(find "$dir" -type f -name 'uke.dtb' -print -quit)
+            if [ -z "$found" ]; then found=$(find "$dir" -type f -name '*.dtb' -print -quit); fi
+            if [ -z "$found" ]; then echo "::error::No .dtb file in artifact '$DTB_ARTIFACT'"; exit 1; fi
+            if [ "$found" != "$dir/uke.dtb" ]; then mv "$found" "$dir/uke.dtb"; fi
+          fi
+          python3 - "$dir/uke.dtb" <<'PY'
+          import pathlib, sys
+          p = pathlib.Path(sys.argv[1]); data = p.read_bytes()
+          if data[:4] != b"\xd0\x0d\xfe\xed":
+              sys.exit(f"::error::{p} is not an FDT/DTB (magic={data[:4].hex()})")
+          print(f"DTB OK: {p} ({len(data)} bytes)")
+          PY
+
+      - name: Build deterministic kernel payload and boot image
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/boot-image"
+          mkdir -p "$out"
+          cp "$RUNNER_TEMP/inputs/uefi/SILICIUM_UEFI.fd" "$RUNNER_TEMP/inputs/uefi/BootShim.bin" "$out"/
+          cp "$RUNNER_TEMP/inputs/dtb/uke.dtb" "$out"/
+          cp uefi/Resources/ramdisk "$out/ramdisk"
+          cat "$out/BootShim.bin" "$out/SILICIUM_UEFI.fd" | gzip -9n > "$out/kernel.gz"
+          cat "$out/kernel.gz" "$out/uke.dtb" > "$out/kernel"
+          python3 uefi/Resources/Scripts/mkbootimg.py \
+            --kernel "$out/kernel" \
+            --ramdisk "$out/ramdisk" \
+            --header_version 4 \
+            -o "$out/boot.img"
+          python3 - "$out/boot.img" <<'PY'
+          import pathlib, struct, sys
+          p = pathlib.Path(sys.argv[1]); d = p.read_bytes()
+          assert d[:8] == b"ANDROID!", "bad boot magic"
+          hv = struct.unpack_from("<I", d, 40)[0]
+          assert hv == 4, f"header_version={hv}, expected 4"
+          ks, rs = struct.unpack_from("<II", d, 8)
+          print(f"boot.img OK: {p.stat().st_size} bytes, header v{hv}, kernel={ks}, ramdisk={rs}")
+          PY
+          cd "$out"
+          sha256sum boot.img kernel kernel.gz uke.dtb BootShim.bin SILICIUM_UEFI.fd ramdisk > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Upload boot image artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: boot-image
+          path: ${{ runner.temp }}/boot-image
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Annotate failure
+        if: failure()
+        run: echo "::error title=Boot image packing failed::Check the DTB source input and the mkbootimg log above."
+
+  verify-bootimg:
+    name: Verify boot image (4x repack)
+    needs: pack-bootimg
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout uke-woa (verification scripts)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: self
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download boot image artifact
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: boot-image
+          path: ${{ runner.temp }}/verify
+
+      - name: Verify artifact checksums
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/verify"
+          sha256sum -c SHA256SUMS
+
+      - name: Run verify_bootimg.py (4x deterministic repack)
+        # CLI contract matches scripts/verify_bootimg.py argparse: positional
+        # IMAGE, --json (report to stdout), --iterations N. The script's
+        # determinism check is a self-contained unpack/repack (stdlib only),
+        # so no external mkbootimg or per-component inputs are passed.
+        # Exit codes: 0 = verified, 1 = verification failed, 2 = usage/IO error.
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/verify"
+          rc=0
+          python3 "$GITHUB_WORKSPACE/self/scripts/verify_bootimg.py" \
+            boot.img \
+            --json \
+            --iterations 4 \
+            > verify-report.json 2> verify.log || rc=$?
+          cat verify-report.json
+          if [ -s verify.log ]; then cat verify.log; fi
+          if [ "$rc" -ne 0 ]; then
+            echo "::error title=Boot image verification failed::verify_bootimg.py exited $rc -- see the verify-report artifact (JSON report + log)."
+            exit "$rc"
+          fi
+
+      - name: Write final SHA256SUMS
+        if: always()
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/verify"
+          sha256sum boot.img kernel kernel.gz uke.dtb BootShim.bin SILICIUM_UEFI.fd ramdisk > SHA256SUMS
+          for f in verify-report.json verify.log; do
+            if [ -f "$f" ]; then sha256sum "$f" >> SHA256SUMS; fi
+          done
+          cat SHA256SUMS
+
+      - name: Upload verification report, SHA256SUMS and log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: verify-report
+          path: |
+            ${{ runner.temp }}/verify/verify-report.json
+            ${{ runner.temp }}/verify/SHA256SUMS
+            ${{ runner.temp }}/verify/verify.log
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Annotate failure
+        if: failure()
+        run: echo "::error title=Boot image verification failed::See the verify-report artifact (JSON report + log)."
+
+  summary:
+    name: Pipeline summary
+    needs: [uefi-fd, pack-bootimg, verify-bootimg]
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Summarize
+        env:
+          UEFI_RESULT: ${{ needs.uefi-fd.result }}
+          PACK_RESULT: ${{ needs.pack-bootimg.result }}
+          VERIFY_RESULT: ${{ needs.verify-bootimg.result }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## UEFI boot image pipeline"
+            echo ""
+            echo "| Job | Result |"
+            echo "|---|---|"
+            echo "| uefi-fd | $UEFI_RESULT |"
+            echo "| pack-bootimg | $PACK_RESULT |"
+            echo "| verify-bootimg | $VERIFY_RESULT |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          # FD-only mode: pack/verify are "skipped" when no DTB is supplied.
+          # Fail only on an actual failure, not on an intentional skip.
+          fail=0
+          [ "$UEFI_RESULT" != "success" ] && fail=1
+          { [ "$PACK_RESULT" != "success" ] && [ "$PACK_RESULT" != "skipped" ]; } && fail=1
+          { [ "$VERIFY_RESULT" != "success" ] && [ "$VERIFY_RESULT" != "skipped" ]; } && fail=1
+          if [ "$fail" -eq 1 ]; then
+            echo "::error title=Pipeline failed::uefi-fd=$UEFI_RESULT pack-bootimg=$PACK_RESULT verify-bootimg=$VERIFY_RESULT"
+            exit 1
+          fi

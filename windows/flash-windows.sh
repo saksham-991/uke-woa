@@ -2,7 +2,7 @@
 # flash-windows.sh -- PC-side flashing for the uke Windows 11 kit.
 #
 # Commands are taken verbatim from MuxYang/uke-woa-tools
-# scripts/release-fix/release_pack/flash.py (do_install section):
+# scripts/release-fix/release_pack/flash.py (run(), lines 390-400):
 #     flash.py:395  fastboot flash esp <esp.img>
 #     flash.py:396  fastboot -S 256M flash win <win.img>
 #     flash.py:400  fastboot flash boot_b <Mu-uke-avb.img>

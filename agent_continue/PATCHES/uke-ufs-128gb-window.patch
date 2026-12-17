@@ -1,0 +1,23 @@
+diff --git a/drivers/uke-ufs/src/uke_ufs_hw.h b/drivers/uke-ufs/src/uke_ufs_hw.h
+index fb9487f..8a0288a 100644
+--- a/drivers/uke-ufs/src/uke_ufs_hw.h
++++ b/drivers/uke-ufs/src/uke_ufs_hw.h
+@@ -90,8 +90,16 @@ extern "C" {
+ /* Pad 7 UFS user-LUN layout, in native logical blocks. */
+ #define UFS_UKE_BLOCK_BYTES       4096u
+ #define UFS_UKE_WINDOWS_LUN      0u
+-#define UFS_UKE_WINDOWS_FIRST    32455424ull
+-#define UFS_UKE_WINDOWS_LAST     61949946ull
++/* 128 GB Xiaomi Pad 7 (uke, SM7675): 30709760 x 4096 B blocks, last usable LBA
++ * 30709754. The upstream 32455424..61949946 interval is the 256 GB "sheng"
++ * layout and starts 6.66 GiB past this unit's last usable LBA, which makes
++ * UkeUfsWriteWindowValid() always fail and forces ReadOnlyMode=1.
++ * Values below are the esp.start / last-usable-LBA pair produced by upstream's
++ * own flash_gpt.py split(gib=52) on this device's GPT:
++ *   esp 17078016..17209087 | msr 17209088..17213183 | win 17213184..30709503
++ * Keep in sync with the --win-gib value used at flash time. */
++#define UFS_UKE_WINDOWS_FIRST    17078016ull
++#define UFS_UKE_WINDOWS_LAST     30709754ull
+ 
+ /* HCE register */
+ #define UFS_HCE_ENABLE        (1u << 0)

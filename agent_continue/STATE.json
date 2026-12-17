@@ -1,0 +1,79 @@
+{
+  "schema": "uke-woa-handoff/1",
+  "generated": "2026-12-17",
+  "generator": "SubQ Savant 1.4 Free (opencode) on Termux/Xiaomi Pad 7",
+  "goal": "Windows 11 ARM64 on Xiaomi Pad 7 (uke, SM7675) via UEFI on boot_b",
+  "repo": {
+    "origin": "https://github.com/saksham-991/uke-woa.git",
+    "branch": "main",
+    "last_push_before_handoff": "8993be2"
+  },
+  "device": {
+    "model": "Xiaomi Pad 7",
+    "codename": "uke",
+    "soc": "SM7675",
+    "storage_bytes": 125787176960,
+    "block_size": 4096,
+    "total_blocks": 30709760,
+    "android_slot": "_b",
+    "bootloader_unlocked": true,
+    "fastboot_boot_rejected_by_abl": true
+  },
+  "upstream_pins": {
+    "uke-woa-repository": "cb99120712972bd9bf387f4e9e4ce29d3ceb105d",
+    "Mu-Silicium-uke": "739df8f (branch uke)",
+    "uke-woa-adreno732": "72450021b60d7e5e748636610caaa2d409ac88fc",
+    "uke-woa-tools": "scripts/release-fix/release_pack (flash_gpt.py, flash.py)"
+  },
+  "target_layout_blocks_4k": {
+    "userdata": [2961408, 17078015],
+    "esp": [17078016, 17209087],
+    "msr": [17209088, 17213183],
+    "win": [17213184, 30709503],
+    "last_usable": 30709754,
+    "win_gib": 52
+  },
+  "artifacts": {
+    "win_img_raw": {
+      "sha256": "7a56b78dd2bc9ff992018d15d205e20b7d6e7b55fb7d61dabe238968a13a072c",
+      "size": 31137464320,
+      "location": "file hoster (see win.img.download)"
+    },
+    "win_img_7z_001": {"sha256": "352ac4edd32da14e67a38fa6af8592e10716575eca42cdaf1d322ec9ee33caaf", "size": 3984588800},
+    "win_img_7z_002": {"sha256": "6ca4b3a5f66c862bd62be0f139228f88ff4541e55fb67d5326897296a43b6db8", "size": 2916813831},
+    "esp_img": {"sha256": "94cfdcbaf60c96e1387bde97e45229c1d150bded055a2a11410f9337b7e08509", "size": 536870912},
+    "boot_uke_bootb_img": {"sha256": "7063a7e4de5ffdc2c4a7032436ca371918ebbb6321f9fec8a08a2bbd5b60e814", "size": 100663296},
+    "restore_boot_a_stock": {"sha256": "33cc19a4976868f1d836974b80224bfd746e68b0fd3868b0bc7f0a7c7a7dc18e"},
+    "restore_boot_b_stock": {"sha256": "33cc19a4976868f1d836974b80224bfd746e68b0fd3868b0bc7f0a7c7a7dc18e"},
+    "devauth_flat_mbn": {"sha256": "86fa56bf90634e38f8b63aaa06572f071f2c6c81e29421c24acc8e4a7f73dfc5", "size": 147544, "location": "rebuilt on demand by WIN-IMG-PATCH/apply-win-img-patch.sh from win.img (no blob shipped)"},
+    "install_wim_rejoined": {"sha256": "a6a3f192102696dcfcbbf3b408ac6ff3debff4ce5cfeddcc61a7b68a5a31f5ff"}
+  },
+  "verification": {
+    "kit_checks": "107 checks x 4 rounds, 0 failed (final win.img)",
+    "independent_audit_2026_12_17": [
+      "win.img archive stream hash == claimed sha256",
+      "AVB footer big-endian parse + hash descriptor + RSA-2048 PKCS1v15 signature verified",
+      "BCD parsed: winload.efi path + device element present",
+      "bootmgfw.efi/winload.efi/ntoskrnl.exe/ntfs.sys/uke_ufs.sys all ARM64 PE",
+      "ADSP 58-file set reconciled against adsp.mdt phdr table (BSS segments 24/51)",
+      "flat devauth.mbn rebuilt and validated against a genuine stock flat mbn layout",
+      "slot-B stock boot backup verified (ANDROID!, 96 MiB) and RESTORE copies match"
+    ],
+    "not_verified": [
+      "hardware boot of UEFI/Windows",
+      "fastboot --set-active=b (UNVERIFIED IN REPO)",
+      "flash_device.py finish('dual') slot logic (not published upstream)"
+    ]
+  },
+  "open_blockers": [
+    "B1 hardware flash+boot not attempted",
+    "B2 slot finishing not in upstream repo",
+    "B3 Xhci absent from built FD",
+    "B4 GPU UMD DLLs not in payload",
+    "B5 win.img archive predates devauth staging fix (apply WIN-IMG-PATCH)",
+    "B6 pogo keyboard MCU firmware not staged",
+    "B7 BCD device element provenance unverified",
+    "B8 QEMU cannot fully run the FD (address space)",
+    "B9 uke_ufs INF default window is a superset of upstream's documented window"
+  ]
+}

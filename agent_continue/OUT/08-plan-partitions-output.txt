@@ -1,0 +1,93 @@
+========================================================================
+uke dual-boot partition PLAN (DRY RUN -- nothing is executed)
+========================================================================
+
+[blob] blobs/gpt-head.bin (1048576 bytes)
+  sector_size=4096 B, 1 MiB = 256 sectors, 1 GiB = 262144 sectors
+  GPT header_crc=OK entries_crc=OK (stored entries_crc=0x0dbf10a1)
+  current_lba=1 backup_lba=30709759 first_usable=6 last_usable=30709754
+  entries: start_lba=2 num=32 size=128 used=32 max_by_space=128
+  disk_guid=D29DA3CE-8ECB-CAE4-1FFC-94A7D89F068F
+
+[CURRENT LAYOUT -- summary]
+  #31  super                208896..2961407        2752512 sectors    10752.0 MiB  (10.500 GiB)
+        (super stays untouched; userdata is the LAST partition and ends exactly at last_usable)
+  #32  userdata            2961408..30709754      27748347 sectors   108392.0 MiB  (105.852 GiB)  <-- will be shrunk from END
+  partitions used: 32/32 (table FULL)
+  free sectors after userdata (to last_usable): 0
+  free sectors between first_usable and first partition: 0
+
+[PROPOSED LAYOUT]
+  requested: esp=512 MiB (131072 sectors), win=32768 MiB nominal (8388608 sectors), align=1 MiB (256 sectors)
+  raw userdata_new_last = last_usable 30709754 - esp 131072 - win 8388608 = 22190074
+  esp_first = align_up(raw+1, 256) = 22190080 (alignment pad = 5 sectors = 20480 B credited to userdata_new, debited from win -- no unallocated gap)
+  name        num        first         last      sectors         MiB       GiB
+  userdata(new)   32      2961408     22190079     19228672    75112.00    73.352
+  esp          33     22190080     22321151       131072      512.00     0.500
+  win          34     22321152     30709754      8388603    32767.98    32.000
+  userdata type GUID preserved: 1B81E7E6-F50D-419B-A739-2AEEF8DA3335 (unique GUID on record: DDB09291-FE2C-35AD-4BFF-7D8EC864C8CE)
+  esp type GUID: C12A7328-F81F-11D2-BA4B-00A0C93EC93B   win type GUID: EBD0A0A2-B9E5-4433-87C0-68B6B72699C7
+  win actual = requested - 5 sectors (20480 B short of nominal 32 GiB, due to 1 MiB alignment of esp_first); win_last == old userdata_last == last_usable.
+  backup GPT area untouched: LBAs 30709755..30709759 (backup entries + backup header)
+
+[VALIDATION]
+  [PASS] header CRC32 verifies
+  [PASS] entries CRC32 verifies
+  [PASS] no overlaps in proposed layout
+  [PASS] esp/win inside [first_usable, last_usable] -- esp_first=22190080 win_last=30709754 last_usable=30709754
+  [PASS] userdata_new non-empty and start unchanged -- 2961408..22190079
+  [PASS] contiguity userdata_new|esp|win
+  [PASS] starts 1 MiB-aligned -- userdata_first%256=0 esp_first%256=0 win_first%256=0
+  [PASS] esp/win/win_last leave backup-GPT area alone
+  [PASS] entry slots exist (or resize-table covers it) -- need num>=34, space allows 128, declared num=32, resize to 99 REQUIRED
+  [PASS] requested sizes positive
+
+[BACKUP-ENTRY / CRC NOTE]
+  sgdisk/parted recompute BOTH the primary header CRC32 and the
+  entries CRC32 and rewrite the backup header+entries at the tail
+  (LBAs ~30709755..30709759) on every
+  write. Never hand-edit only the primary entries in a blob: a
+  stale backup header/CRC makes firmware/Kernel reject the table.
+  Before any destructive run: dump BOTH ends off-device (commands
+  below) so the table can be restored verbatim on rollback.
+
+[COMMANDS THAT WOULD BE RUN -- sgdisk, printed only, NOT executed]
+  # PRECONDITIONS: custom recovery, userdata UNMOUNTED, verified
+  # off-device userdata backup + GPT head/tail dumps done (08 doc).
+  dd if=/dev/block/sda bs=4096 count=1 of=gpt-primary-header.bin   # LBA1 (repeat after)
+  dd if=/dev/block/sda bs=4096 skip=30709759 count=1 of=gpt-backup-header.bin
+  sgdisk -p /dev/block/sda
+  sgdisk -v /dev/block/sda
+  sgdisk --resize-table 99 /dev/block/sda   # 32/32 entries used; guide step
+  sgdisk -d 32 /dev/block/sda   # delete 'userdata' entry only (data loss)
+  sgdisk -n 32:2961408:22190079 -t 32:1B81E7E6-F50D-419B-A739-2AEEF8DA3335 -c 32:userdata /dev/block/sda
+  sgdisk -n 33:22190080:22321151 -t 33:C12A7328-F81F-11D2-BA4B-00A0C93EC93B -c 33:esp /dev/block/sda
+  sgdisk -n 34:22321152:30709754 -t 34:EBD0A0A2-B9E5-4433-87C0-68B6B72699C7 -c 34:win /dev/block/sda
+  sgdisk -v /dev/block/sda && sgdisk -p /dev/block/sda
+  # NOTE: recreated userdata gets a fresh unique GUID from sgdisk
+  # (recorded above: DDB09291-FE2C-35AD-4BFF-7D8EC864C8CE); Android/UEFI find
+  # partitions by name (by-name/userdata), not by unique GUID.
+  # reboot to recovery (partition rescan), userdata still unmounted,
+
+[COMMANDS THAT WOULD BE RUN -- parted equivalent (guide flow), NOT executed]
+  parted /dev/block/sda
+  (parted) unit s
+  (parted) print
+  (parted) rm 32
+  (parted) mkpart userdata f2fs 2961408s 22190079s
+  (parted) mkpart esp fat32 22190080s 22321151s
+  (parted) mkpart win ntfs 22321152s 30709754s
+  (parted) set 33 esp on
+  (parted) quit
+  # parted's fs-type token is advisory for GPT types only; no fs is
+  # written by parted. If a parted build rejects 'f2fs', use 'ext4'
+  # as the token and still format f2fs below -- uke userdata IS f2fs.
+
+[FORMAT COMMANDS -- in recovery AFTER reboot, printed only, NOT executed]
+  # userdata: PREFERRED = recovery GUI 'Format Data' (knows uke f2fs);
+  # CLI equivalent only if the recovery ships it:
+  make_f2fs /dev/block/by-name/userdata   # NOT mke2fs/ext4 -- uke is f2fs
+  mkfs.fat -F32 -s1 /dev/block/by-name/esp    # guide: -F32 -s1
+  mkfs.ntfs -f /dev/block/by-name/win       # or format NTFS via Windows/mass-storage
+
+RESULT: VALID DRY-RUN PLAN (esp #33, win #34, userdata #32 2961408..22190079)

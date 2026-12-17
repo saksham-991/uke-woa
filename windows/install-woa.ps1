@@ -57,11 +57,15 @@ if (-not $SkipFirmware) {
         $src = Join-Path $fw $m.src
         if (Test-Path $src) { Copy-Item (Join-Path $src '*') $drv -Force -ErrorAction SilentlyContinue }
     }
-    # devauth.mdt is the split-mbn header; drivers expect devauth.mbn -- copy under both names
-    $da = Join-Path $root 'uke_qtee\devauth.mdt'
-    if ((Test-Path $da) -and -not (Test-Path (Join-Path $root 'uke_qtee\devauth.mbn'))) {
-        Copy-Item $da (Join-Path $root 'uke_qtee\devauth.mbn'); L "devauth.mbn created from .mdt (verify with upstream if QTEE rejects it)"
-    }
+    # devauth.mbn must be the FLAT reassembled TA ELF (uke_qtee.c:1093 reads
+    # <AppName>.mbn, :25 caps it at 256 KB, :1111 requires e_ident[EI_CLASS]=2).
+    # The split .mdt/.bNN set cannot be loaded directly; scripts/build_flat_mbn.py
+    # reassembles it from the same split set (validated against a genuine stock
+    # flat mbn). The staged tree ships devauth.mbn pre-built -- if it is missing,
+    # do NOT fake it by copying the .mdt header (that is not a loadable TA).
+    $da = Join-Path $root 'uke_qtee\devauth.mbn'
+    if (Test-Path $da) { L "devauth.mbn present (flat TA ELF)" }
+    else { L "WARN: devauth.mbn missing -- rebuild with scripts/build_flat_mbn.py (QTEE/kbd auth will not load)" }
 }
 
 # 4. drivers in dependency order (foundation -> buses -> storage -> leaves)
@@ -94,15 +98,17 @@ if (-not $SkipDrivers) {
 
 # 5b. uke_ufs write window (belt and suspenders: the patched INF sets these
 #     too, but a stale driver-store copy must never leave the disk read-only).
-#     Values = esp.start .. last-usable-LBA from upstream flash_gpt.py
-#     split(gib=52) on this device's GPT.
+#     Values = win.start .. last-usable-LBA from upstream flash_gpt.py
+#     split(gib=52) on this device's GPT. ESP/MSR stay OUTSIDE the window per
+#     upstream docs/architecture.md:50 ("GPT, ESP, boot, and vendor
+#     partitions are outside its write window").
 $ufsKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\uke_ufs\Parameters\Device'
 New-Item -Path $ufsKey -Force | Out-Null
 foreach ($kv in @(@{n='ReadOnlyMode';v=0}, @{n='WriteAllowLun';v=0},
-                  @{n='WriteAllowStartLba';v=17078016}, @{n='WriteAllowEndLba';v=30709754})) {
+                  @{n='WriteAllowStartLba';v=17213184}, @{n='WriteAllowEndLba';v=30709754})) {
     Set-ItemProperty $ufsKey -Name $kv.n -Value $kv.v -Type DWord
 }
-L "uke_ufs write window registry values set (ReadOnlyMode=0, 17078016..30709754)"
+L "uke_ufs write window registry values set (ReadOnlyMode=0, 17213184..30709754)"
 
 # 5. Adreno732 service parameters (gpu-port-status.md: DisableHw3D=0,
 #    HwStopAt=0, SmcSkipFid=0x42002801, SmcSkipFid2=0)

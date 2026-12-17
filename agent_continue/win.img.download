@@ -1,0 +1,17 @@
+win.img (Win11 Pro 25H2 ARM64 for Xiaomi Pad 7 / uke) -- download:
+
+  https://gofile.io/d/B3UkSnML
+
+The folder contains BOTH volumes:
+  win.img.7z.001   sha256 352ac4edd32da14e67a38fa6af8592e10716575eca42cdaf1d322ec9ee33caaf
+  win.img.7z.002   sha256 6ca4b3a5f66c862bd62be0f139228f88ff4541e55fb67d5326897296a43b6db8
+
+Join + extract (7z reads multi-volume from the .001 automatically):
+  7z x win.img.7z.001
+Expected raw image:
+  win.img  sha256 7a56b78dd2bc9ff992018d15d205e20b7d6e7b55fb7d61dabe238968a13a072c  (29 GiB)
+
+Then apply the devauth fix before flashing:
+  agent_continue/WIN-IMG-PATCH/apply-win-img-patch.sh win.img
+
+Note: gofile anonymous uploads expire after inactivity (~10 days).

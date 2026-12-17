@@ -142,9 +142,12 @@ The real install path (MuxYang/uke-woa-tools release_pack, read verbatim):
    module `ksu-uke-boot-windows` (AIDL IBootControl).
 5. UFS write window: `UkeUfsWriteWindowValid` (uke_ufs_codec.c:449) requires
    `start >= 32455424 && end <= 61949946` (uke_ufs_hw.h:93-94) -- the 256 GB
-   "sheng" window, 6.66 GiB past our last usable LBA -> ReadOnlyMode=1 on
+   "sheng" window (provenance of that figure is UNVERIFIED IN REPO: hw.h:90 only
+   says "Pad 7 UFS user-LUN layout"; capacity/layout names do not appear upstream),
+   6.66 GiB past our last usable LBA -> ReadOnlyMode=1 on
    this 128 GB unit. Fixed by patches/uke-ufs-128gb-window.patch
-   (17078016..30709754, from upstream's own split()). Registry overrides:
+   (window = win.start..last = 17213184..30709754, from upstream's own
+   split(); ESP excluded per architecture.md:50). Registry overrides:
    ReadOnlyMode/WriteAllowLun/WriteAllowStartLba/WriteAllowEndLba
    (uke_ufs_hwinit.c:133-138).
 
@@ -162,14 +165,17 @@ independent); slot finishing `finish('dual')` is UNVERIFIED IN REPO
   checks x5 rounds), RESTORE-boot-{a,b}, drivers/ (61 signed files + PFX),
   gpu/ (Adreno732.sys ARM64 PE + INF), steps.md (honest, slot-order corrected).
 - **uke_ufs 128 GB fix** (patches + scripts/patch_uke_ufs.py, idempotent):
-  hw.h window 17078016..30709754 (upstream split(gib=52) on our GPT), host test
+  hw.h window 17213184..30709754 (upstream split(gib=52) on our GPT; note the
+  first delivered build used 17078016 = esp.start -- a superset of upstream's
+documented Windows-partition-only window, still accepted by UkeUfsWriteWindowValid),
+  host test
   CDB literals derived from macros, INF defaults ReadOnlyMode=0 + window.
   Host test PASSES locally with clang. CI applies it before uke_build.py.
 - **Windows media**: UUP 25H2 ARM64 get.php POST endpoint (verified), media run
   49914087000 downloading+converting; install.wim arrives as 1.6 GiB parts.
 - **BCD**: standalone build-bcd.yml (locate devices, testsigning).
 - **GPU KMD**: CI green, Adreno732.sys 426 KiB ARM64 saved.
-- **Image assembly** (scripts/assemble-win-images.py pipeline): dry-run passed
+- **Image assembly** (scripts/assemble-win-images.sh pipeline; the doc earlier said .py by mistake): dry-run passed
   (sparse NTFS 17 GiB/66 MiB allocated, FUSE mount under su, wimlib apply,
   ESP via mtools, unattend + UkeDrivers staged).
 - **Final verification**: scripts/verify_win_images.py --rounds 4 (ready).
@@ -200,7 +206,9 @@ independent); slot finishing `finish('dual')` is UNVERIFIED IN REPO
 ## FINAL DELIVERY (2026-12-17, sealed)
 
 - Kit complete in /sdcard/Download/windows-uke/: esp.img, boot-uke-bootb.img,
-  win-img/win.img.7z.001+002 (raw sha f61dc50e...6ecaac), drivers/, gpu/,
+  win-img/win.img.7z.001+002 (raw sha 7a56b78d...a072c -- an earlier draft image was
+  f61dc50e...6ecaac; the delivered archive decompresses to 7a56b78d, re-verified
+  by streaming 7zz | sha256sum on 2026-12-17), drivers/, gpu/,
   RESTORE images, READY.md, steps.md, FINAL.sha256.
 - Delivered 7z volumes re-tested from /sdcard: CRC OK.
 - win/esp/boot kit: 107 checks x 4 rounds, 0 failed.

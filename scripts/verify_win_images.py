@@ -58,6 +58,11 @@ def ntfscat_size(img: Path, path: str) -> int:
     return len(r.stdout) if r.returncode == 0 else -1
 
 
+def ntfscat_head(img: Path, path: str, n: int) -> bytes:
+    r = subprocess.run(["ntfscat", str(img), path], capture_output=True)
+    return r.stdout[:n] if r.returncode == 0 else b""
+
+
 def ntfsls_dir(img: Path, path: str) -> list[str]:
     r = subprocess.run(["ntfsls", "-p", path, str(img)], capture_output=True, text=True)
     return [x for x in r.stdout.splitlines() if x.strip()] if r.returncode == 0 else []
@@ -77,7 +82,7 @@ def win_img_checks(win: Path) -> None:
         ("touch fw csot",      "/Windows/System32/drivers/novatek_nt36532_o82_fw_csot.bin", 10_000),
         ("ADSP adsp.mdt",      "/Windows/System32/drivers/uke_adsp/adsp.mdt", 1_000),
         ("audio fs19xx.fsm",   "/Windows/System32/drivers/uke_audio/fs19xx.fsm", 1_000),
-        ("QTEE devauth.mdt",   "/Windows/System32/drivers/uke_qtee/devauth.mdt", 1_000),
+        ("QTEE devauth.mbn",   "/Windows/System32/drivers/uke_qtee/devauth.mbn", 100_000),
         ("GPU gmu fw",         "/Windows/System32/drivers/adreno732/gen71100_gmu.bin", 1_000),
         ("WiFi wpss.mdt",      "/Windows/UkeDrivers/uke_wpss/firmware/wpss.mdt", 1_000),
         ("first-boot installer", "/Windows/UkeDrivers/install-woa.ps1", 1_000),
@@ -90,6 +95,10 @@ def win_img_checks(win: Path) -> None:
     check("ADSP full image set in uke_adsp", n_adsp >= 55, f"{n_adsp} files")
     n_qca = len([x for x in ntfsls_dir(win, "/Windows/UkeDrivers/uke_wpss/firmware") if x not in (".", "..")])
     check("wpss set staged", n_qca >= 10, f"{n_qca} files")
+    ta = ntfscat_head(win, "/Windows/System32/drivers/uke_qtee/devauth.mbn", 64)
+    check("devauth.mbn is a flat ELF64 TA (uke_qtee.c:25/:1111)",
+          len(ta) >= 64 and ta[:4] == b"\x7fELF" and ta[4] == 2,
+          f"magic={ta[:4]!r} EI_CLASS={ta[4] if len(ta) > 4 else 'n/a'}")
 
 
 def esp_checks(esp: Path) -> None:
