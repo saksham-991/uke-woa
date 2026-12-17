@@ -19,7 +19,7 @@ while [ $# -gt 0 ]; do
 done
 mkdir -p "$DEST"
 
-free_mib() { df -m "$DEST" | awk 'NR==2 {print $4}'; }
+free_mib() { df -k "$DEST" | awk 'NR==2 {print int($4/1024)}'; }
 need_mib() { du -m --apparent-size "$1" | cut -f1; }
 
 echo "kit:  $KIT"
