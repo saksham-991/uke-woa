@@ -1,26 +1,52 @@
-# NEXT AGENT PROMPT -- paste this to the next agent
+# NEXT AGENT PROMPT
 
-```text
-continue, i tried to boot this is the issue: <PASTE THE EXACT ERROR / SCREEN / LOG HERE>
+The user's entire message will be:
 
-Context: you are taking over a Windows-on-ARM64 project for the Xiaomi Pad 7
-("uke", SM7675). The previous agent handed off in this repo under
-agent_continue/. Read, in this order:
-  1. agent_continue/HANDOFF.md      (the full story, boot chain, troubleshooting matrix)
-  2. agent_continue/BLOCKERS.md     (open issues B1-B10 and how to close each)
-  3. agent_continue/ARTIFACTS.md    (where every file is: repo, GitHub Release, hoster)
-  4. agent_continue/STATE.json      (machine-readable state + hashes)
-  5. agent_continue/DOCS/           (DEPLOY.md, VERIFICATION.md, MASTER-PLAN.md, RUNBOOK.md)
+> Heres the handoff, device is now connected, now its up to you.
 
-Hard rules (from me):
-- The public repo stays blob-free: never commit device firmware, DTBs or WIMs.
-- Every install/partition/flash command, LBA range or registry value must be
-  traceable to an upstream repo (MuxYang/uke-woa-repository, uke-woa-tools,
-  Mu-Silicium-uke) or be explicitly marked "UNVERIFIED IN REPO".
-- Heavy builds run in GitHub Actions only (saksham-991/uke-woa), never on the tablet.
-- Do not ask me questions you can answer yourself from the package. Work autonomously
-  and tell me what you changed and what I must do on the hardware.
+That is all you get. Everything else is in this package. Act like it:
 
-First action: triage my boot failure using the "Boot troubleshooting matrix" in
-HANDOFF.md and BLOCKERS.md, then propose+implement the fix with verification.
+## 1. Orient (2 minutes)
+
+In the cloned repo, read in this order:
+
+1. `agent_continue/HANDOFF.md` -- the full story, boot chain, troubleshooting matrix
+2. `agent_continue/BLOCKERS.md` -- open issues B1-B10 and how to close each
+3. `agent_continue/ARTIFACTS.md` -- where every file is (repo / GitHub Release / hoster)
+4. `agent_continue/STATE.json` -- machine-readable state + hashes
+5. `agent_continue/DOCS/` -- DEPLOY.md, VERIFICATION.md, MASTER-PLAN.md, RUNBOOK.md
+
+## 2. Check what "device is now connected" means
+
+```bash
+fastboot devices     # tablet in fastboot?
+adb devices          # tablet in Android?
 ```
+
+- **fastboot**: the kit is ready for `python windows/flash-all.py --kit <kit>`
+  (4-round-checked: GPT rewrite, metadata/userdata erase, esp/win/boot flash,
+  slot switch). It asks for confirmation before writing anything.
+- **Android (adb, rooted)**: you can re-read/verify partitions, backups and the
+  live GPT (`su -c "dd if=/dev/block/sda ..."`), regenerate the GPT payloads
+  (`scripts/make_flash_gpt.py`) and re-run `scripts/preflight.py`.
+- Neither: ask the user to connect the tablet and put it in fastboot
+  (power + volume-down).
+
+## 3. Then do the job
+
+- If the user reports a boot failure, triage with the matrix in HANDOFF.md
+  (ABL/AVB -> UEFI -> ESP/BCD -> winload -> uke_ufs -> drivers).
+- If they want to flash: `windows/flash-all.py` (see its `--help`);
+  `--verify-only` first if you want rounds 1-2 without touching the device.
+- Keep the hard rules: blob-free public repo, upstream-cited commands,
+  no tablet reboots without the user, heavy builds in GitHub Actions.
+
+## Known state you inherit
+
+- UEFI is hardware-proven (boots to BDS on slot A). Windows boot is NOT proven.
+- Android is intact on slot B (`boot_b` = stock MIUI, sha `33cc19a4...`).
+- `boot_a` currently holds the UEFI image (sha `7063a7e4...`).
+- win.img is on the file hoster (`win.img.download`), volumes md5-verified.
+- The devauth patch (`WIN-IMG-PATCH/`) must be applied to the extracted win.img
+  before flashing, if it has not been already (check for a 147,544 B
+  `devauth.mbn` inside the image).

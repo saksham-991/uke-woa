@@ -5,6 +5,14 @@ The tablet is about to be wiped: **everything needed to continue is in this pack
 in the GitHub Release linked from `RELEASE_LINKS.md`, and (for `win.img`) at the
 file-hoster link in `win.img.download`.**
 
+## QUICK-START if the device is connected
+
+- fastboot connected: `python windows/flash-all.py --kit .` (asks before writing;
+  rounds 1-2 only: add `--verify-only`). Docs: DEPLOY.md, BLOCKERS.md.
+- Android/adb connected (rooted): re-verify with `scripts/preflight.py`,
+  `scripts/verify_win_images.py`, or re-dump partitions with `su dd`.
+- Boot failure to triage: use the matrix below.
+
 ## TL;DR
 
 - All images are **built and verified** (win.img, esp.img, boot_b UEFI image, drivers, GPU KMD).
