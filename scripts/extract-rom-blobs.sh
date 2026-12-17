@@ -3,7 +3,13 @@
 # local blobs/ tree for the uke WOA build. Blobs NEVER leave this machine and
 # are gitignored (blobs/ in .gitignore).
 #
-#   bash scripts/extract-rom-blobs.sh /path/to/fastboot_uke.zip
+#   bash scripts/extract-rom-blobs.sh /path/to/fastboot_uke.zip|.tgz
+#
+# Modern HyperOS fastboot ROMs (.tgz) do NOT contain uefi_a.img/xbl_a.img/
+# vendor.img/odm.img directly: vendor+odm live inside super.img (extract with
+# lpunpack) and the UEFI payload is embedded in the XBL/UEFI firmware images.
+# The script extracts what exists and falls back to the on-device collection
+# path (scripts/collect_device_firmware.sh) for the rest.
 #
 # What it produces (all under ~/woa-work/blobs/):
 #   fw/uefi_a.img fw/xbl_a.img      <- UEFI payload for Binaries/uke extraction
@@ -15,29 +21,58 @@
 # mirror the on-device collect script, which produced the reference layout).
 set -euo pipefail
 
-ROM="${1:?usage: extract-rom-blobs.sh /path/to/fastboot_uke.zip}"
+ROM="${1:?usage: extract-rom-blobs.sh /path/to/fastboot_uke.zip|.tgz}"
 BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BLOBS="$BASE/blobs"
 WORK="$BLOBS/rom-work"
 OUT_FW="$BLOBS/fw"
 OUT_DFW="$BLOBS/device-fw"
 
-[ -f "$ROM" ] || { echo "ROM zip not found: $ROM"; exit 1; }
-command -v unzip >/dev/null || { echo "need unzip"; exit 1; }
+[ -f "$ROM" ] || { echo "ROM not found: $ROM"; exit 1; }
 command -v python3 >/dev/null || { echo "need python3"; exit 1; }
 command -v debugfs >/dev/null || { echo "need e2fsprogs (debugfs). Debian/Ubuntu: apt install e2fsprogs; Windows: use WSL"; exit 1; }
+case "$ROM" in
+  *.tgz|*.tar.gz) command -v tar >/dev/null || { echo "need tar"; exit 1; };;
+  *)              command -v unzip >/dev/null || { echo "need unzip"; exit 1; };;
+esac
 
 mkdir -p "$WORK" "$OUT_FW" "$OUT_DFW"
 
-echo "[1/6] unzipping needed images from ROM"
-unzip -o -j "$ROM" \
-  "images/vendor.img" "images/odm.img" "images/vendor_boot.img" \
-  "images/uefi_a.img" "images/uefi.img" "images/xbl_a.img" "images/xbl.img" \
-  -d "$WORK" 2>/dev/null || {
-  echo ":: listing zip contents (expected names not found) ::"
-  unzip -l "$ROM" | grep -E "images/" | head -40
-  exit 1
-}
+echo "[1/6] extracting needed images from ROM"
+case "$ROM" in
+  *.tgz|*.tar.gz)
+    # Xiaomi fastboot ROMs are tar.gz with a top-level dir. One streaming pass,
+    # tolerant of patterns that do not exist in this particular ROM (tar exits
+    # nonzero for unmatched members but still extracts the matches).
+    tar -xzf "$ROM" -C "$WORK" --wildcards --strip-components=2 \
+      "*/images/super.img" "*/images/vendor_boot.img" \
+      "*/images/uefi_a.img" "*/images/uefi.img" \
+      "*/images/xbl_a.img" "*/images/xbl.img" 2>/dev/null || true
+    [ -f "$WORK/vendor_boot.img" ] || {
+        echo ":: vendor_boot.img not found -- listing archive ::"
+        tar -tzf "$ROM" | grep -E "images/" | head -40
+        exit 1
+    }
+    for want in uefi_a.img xbl_a.img; do
+        [ -f "$WORK/$want" ] || echo "NOTE: ROM has no standalone $want (the UEFI payload lives in the device's own uefi_a partition -- use scripts/collect_device_firmware.sh on the tablet, or dd from /dev/block/by-name/uefi_a)"
+    done
+    ;;
+  *)
+    unzip -o -j "$ROM" \
+      "images/super.img" "images/vendor_boot.img" \
+      "images/uefi_a.img" "images/uefi.img" "images/xbl_a.img" "images/xbl.img" \
+      -d "$WORK" 2>/dev/null || {
+      echo ":: listing zip contents (expected names not found) ::"
+      unzip -l "$ROM" | grep -E "images/" | head -40
+      exit 1
+    }
+    ;;
+esac
+# normalize: tar keeps the top-level dir; find the images wherever they landed
+for n in super vendor_boot uefi_a uefi xbl_a xbl; do
+  hit=$(find "$WORK" -name "$n.img" -type f | head -1)
+  [ -n "$hit" ] && [ "$hit" != "$WORK/$n.img" ] && mv -f "$hit" "$WORK/$n.img"
+done
 
 # ---- sparse image -> raw ext4 (pure python, no simg2img dependency) --------
 unsparse() { # unsparse <in> <out>
@@ -110,9 +145,20 @@ if not found:
     sys.exit(2)
 PY
 
-echo "[4/6] unsparse vendor + odm"
-unsparse "$WORK/vendor.img" "$WORK/vendor.raw.img"
-[ -f "$WORK/odm.img" ] && unsparse "$WORK/odm.img" "$WORK/odm.raw.img" || echo "  no odm.img in ROM"
+echo "[4/6] vendor + odm from super.img"
+if [ -f "$WORK/super.img" ] && command -v lpunpack >/dev/null 2>&1; then
+    mkdir -p "$WORK/super"
+    lpunpack "$WORK/super.img" "$WORK/super" 2>&1 | tail -2
+    mv -f "$WORK/super/vendor_a.img" "$WORK/vendor.img" 2>/dev/null || true
+    mv -f "$WORK/super/odm_a.img"    "$WORK/odm.img"    2>/dev/null || true
+fi
+if [ -f "$WORK/vendor.img" ]; then
+    unsparse "$WORK/vendor.img" "$WORK/vendor.raw.img"
+else
+    echo "  WARN: no vendor.img (need super.img + lpunpack). Install lpunpack"
+    echo "        (android-tools) or use the on-device collection script."
+fi
+[ -f "$WORK/odm.img" ] && unsparse "$WORK/odm.img" "$WORK/odm.raw.img" || echo "  no odm.img"
 
 echo "[5/6] extracting runtime firmware via debugfs"
 dump_file() { # dump_file <rawimg> <in-image-path> <outdir>
