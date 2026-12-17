@@ -53,6 +53,16 @@ OOBE (local account possible). `unattend.xml` runs
 (including the ones deferred from CI because they need device firmware), set
 the uke_ufs write window and GPU parameters.
 
+The installer reads firmware from `C:\UkeDrivers\staged\firmware\<group>`
+(and copies it both to the final destinations and next to the INFs, because
+pnputil resolves `[SourceDisksFiles]` relative to the INF). The delivered
+win.img has that tree populated.
+
+GPU note: the upstream `Adreno732.inf` also lists user-mode DLLs that are not
+published, so the GPU package may not install at first boot; Windows then uses
+the basic display driver. The KMD itself (`Adreno732.sys`, ARM64) is in the
+image under `...\drivers\adreno732` with its firmware.
+
 ## Open items
 
 - `uke_nanosic_fw.bin` (Pogo keyboard MCU firmware) is not present on the
