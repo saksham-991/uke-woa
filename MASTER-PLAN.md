@@ -173,10 +173,14 @@ independent); slot finishing `finish('dual')` is UNVERIFIED IN REPO
   (sparse NTFS 17 GiB/66 MiB allocated, FUSE mount under su, wimlib apply,
   ESP via mtools, unattend + UkeDrivers staged).
 - **Final verification**: scripts/verify_win_images.py --rounds 4 (ready).
-- **QEMU**: FD cannot execute under QEMU without emulating BootShim/entry
-  (FD is an FV, not an entry-point image); at the mandated 1 GiB cap the load
-  address 0xD6500000 is beyond RAM by design. Deep FD validity is proven by
-  the extractor (110 files, 99 AA64 PE32). On-device boot is the definitive test.
+- **QEMU**: PASS(partial), reproducible via scripts/qemu-uefi-smoke.sh.
+  Method: parse the SEC TE entry from the FD (0xD650A038, image base
+  0xD6500000), 3-instruction jump stub as -bios, -M virt,secure=on (EL3, like
+  real hardware), -cpu max (Armv9/X4 class), -smp 1, -m 3456 (the FD base is
+  beyond 1 GiB by design -- the user's cap can only prove the load-only
+  limitation). Result: firmware executes the full window with ZERO CPU
+  exceptions. No serial output expected (Qualcomm GENI UART vs QEMU PL011).
+  On-device boot remains the definitive test.
 
 ## ENDGAME STATE (late, 2026-12-17)
 
