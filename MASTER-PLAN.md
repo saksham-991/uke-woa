@@ -177,3 +177,18 @@ independent); slot finishing `finish('dual')` is UNVERIFIED IN REPO
   (FD is an FV, not an entry-point image); at the mandated 1 GiB cap the load
   address 0xD6500000 is beyond RAM by design. Deep FD validity is proven by
   the extractor (110 files, 99 AA64 PE32). On-device boot is the definitive test.
+
+## ENDGAME STATE (late, 2026-12-17)
+
+- Media: BUILT (run 49926149074, install.wim 7.19 GB, Win11 Pro 25H2 ARM64).
+- Drivers: BUILT+SIGNED with the patched uke_ufs (run 49926148204, 19 drivers).
+- ESP: BUILT+DELIVERED -- 512 MiB FAT32, /EFI/boot/bootaa64.efi (ARM64 PE),
+  bootmgfw.efi, verified BCD (sha eaa29674...), fonts/resources. 27 MiB used.
+  Delivered to /sdcard/Download/windows-uke/esp.img.
+- win.img: CI job build-win-img.yml (run 49946041012) -- DISM apply on the
+  Windows runner because FUSE NTFS cannot create wimlib's hard links
+  (verified: link works for normal files, fails inside wimlib apply).
+  4-round verification on the runner, then 7z volumes <10 GiB.
+  Firmware is staged AFTERWARDS on the tablet (stage-firmware-winimg.sh).
+- Remaining after win.img lands: rejoin volumes -> 7z extract -> stage
+  firmware -> verify 4 rounds -> deliver -> READY.md.
