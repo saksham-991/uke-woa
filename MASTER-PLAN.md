@@ -208,3 +208,12 @@ independent); slot finishing `finish('dual')` is UNVERIFIED IN REPO
   (vendor_boot.img extracted end-to-end, VNDRBOOT magic; no full download).
 - Remaining, both requiring the user: backup before the destructive
   repartition, and (optional) consent to stage uefi_a.img for a real-binary FD.
+
+## PUBLIC-ROM CHECK (2026-12-17): no public source for the real uke DXE binaries
+
+Streamed imagefv.elf (6.3 MB, the only UEFI-ish blob) from the official global
+fastboot ROM. It is an ELF wrapping ONE 6 MiB FV; 14 FFS files, 12 UI-named,
+ZERO PE32 (no UFSDxe/MsBootPolicy/BdsDxe/XhciDxe strings at all). So the
+public ROM does NOT contain the DXE driver set -- the genuine uke binaries
+exist only on the device (uefi_a partition). Real-binary FD rebuild stays
+blocked until the user allows staging uefi_a.img for CI.
