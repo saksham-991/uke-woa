@@ -3,7 +3,14 @@
 Each blocker: what it is, what has been verified, what is needed to close it.
 "UNVERIFIED IN REPO" = no upstream source documents it.
 
-## B1 -- Hardware boot: UEFI VERIFIED, Windows boot attempted (0xED -> fixed image pending)
+## B1 -- Hardware boot: UEFI VERIFIED, Windows boot attempted (0xED fixed; specialize+7B repaired offline 2026-12-17, boot test pending)
+
+- Third session (offline repair from Android, no reboot): 7B was caused by the
+  UFS controller being re-bound to inbox `storufs` during specialize; the
+  "couldn't configure Windows" popup was Sysprep's BCD step failing to open
+  the ESP BCD (0xC000000F). Repaired in place: SYSTEM hive Service restored to
+  `uke_ufs` + CriticalDeviceDatabase entry; ESP BCD {bootmgr} device/path
+  added. Backups in `C:\UkeFixBackup\`. Details in HANDOFF.md.
 
 - 2026-12-17: the UEFI (`boot-uke-bootb.img` flashed to slot A) boots on the
   tablet to BDS. It reports `Status=Not Found` / `Failed to Find an Operating

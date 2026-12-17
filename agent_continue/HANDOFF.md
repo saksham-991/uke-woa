@@ -53,6 +53,40 @@ patched image hash), per-command fastboot timeouts with retries for read-only
 commands, and tolerance for the benign AVB-probe `FAILED` lines on `partition:0`
 writes. `.github/workflows/build-win-img.yml` now builds the NTFS on a 4Kn VHDX.
 
+## SESSION UPDATE 2026-12-17 (third session -- offline repair from Android)
+
+After the 4Kn win image was flashed, Windows setup ran to specialize and then
+failed; later boots gave INACCESSIBLE_BOOT_DEVICE (7B). Both were root-caused
+and repaired OFFLINE from crDroid (slot B) without rebooting:
+
+1. **7B root cause: UFS re-bound to inbox `storufs`.** During the specialize PnP
+   pass, `ACPI\UKE0001\0` (compatible ID `PCI\CC_010901`) was re-ranked:
+   `storufs.inf` rank `0x00FF2005` beat test-signed `uke_ufs.inf` rank
+   `0x80700003` (`Windows/INF/setupapi.dev.log`, "needs reboot"). The next boot
+   used storufs, which cannot drive this controller -> 7B. The registry had
+   `Enum\ACPI\UKE0001\0\Service = storufs`.
+2. **"Windows setup could not configure..." root cause:** `setuperr.log`
+   shows Sysprep's BCD step failed to open
+   `\Device\HarddiskVolume33\EFI\Microsoft\Boot\BCD` (0xC000000F); the
+   `{bootmgr}` object in the ESP BCD had neither a device nor a path element
+   (the delivered BCD only had them on the loader object).
+
+Fixes applied (all verified by read-back):
+
+- SYSTEM hive (`C:\Windows\System32\config\SYSTEM`, edited with libhivex,
+  hive marked clean so the stale LOG1/LOG2 are ignored):
+  `Enum\ACPI\UKE0001\0\Service` restored to `uke_ufs`, and a
+  `Control\CriticalDeviceDatabase\ACPI#UKE0001` entry added
+  (`Service=uke_ufs`, `ClassGUID={4d36e97b-...}`) -- the CDD binding upstream's
+  architecture.md mentions and the image never had.
+- ESP BCD: added `{bootmgr}` `11000001` device (same `locate` blob as the
+  loader) and `12000002` path `\EFI\Microsoft\Boot\bootmgfw.efi`. ESP reflashed.
+- Hedge: a copy of the BCD at `C:\EFI\Microsoft\Boot\BCD` in case sysprep
+  resolves the system partition to C:.
+- Full backups in `C:\UkeFixBackup\` (SYSTEM.orig, SYSTEM.LOG1/2, BCD.orig).
+
+Boot test pending (slot A is already the active slot; boot_a = UEFI image).
+
 ## QUICK-START if the device is connected
 
 - fastboot connected: `python windows/flash-all.py --kit .` (asks before writing;
