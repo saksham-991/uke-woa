@@ -19,6 +19,7 @@ bfaa97f7e22726ceb38b19475b882091094597519c1c88fd02c5907ccfddba94  ./DOCS/VERIFIC
 2df211fd019599150a9fe613d6e641bc27a7d5b3300a0ae4b6baaae24d19e21c  ./LOGS/ci3/uefi-build.log
 4b460f039bb947f0087b3b709ffc0f31c432fde76d40cfccb34ee45b85cc752e  ./LOGS/ci3/uefi-pip-freeze.txt
 c4324eb14abb01fec8aac625803b68920b5816814c400573fe9bd3b65b116a89  ./LOGS/flash-all-mock-test.log
+331b488973a92e018b0e2b1d93a0303f5cb58e2c9c3bcb215f3a66ef0031ac08  ./LOGS/flash-all-verify-only-real-kit.log
 57354926269dcfbd85865da23465bd4961ebf53b7e464610dbce97e9fe86ea0e  ./LOGS/kit-sha256-2026-12-17.txt
 382b1f503cb5442d15c6153e7bf3cb7242351a172128c8cf5c02592cd583243c  ./LOGS/upload-gofile.jsonl
 d4b47a6de0fe63ce299672239bdd88099d9deb8202c197b089e6329e9cfe61ec  ./LOGS/verify-win-img-patched-111x4.log
