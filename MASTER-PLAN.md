@@ -217,3 +217,19 @@ ZERO PE32 (no UFSDxe/MsBootPolicy/BdsDxe/XhciDxe strings at all). So the
 public ROM does NOT contain the DXE driver set -- the genuine uke binaries
 exist only on the device (uefi_a partition). Real-binary FD rebuild stays
 blocked until the user allows staging uefi_a.img for CI.
+
+## PUBLIC-BINARIES SEARCH (2026-12-17, exhaustive): none exist
+
+Checked every public uke firmware project found:
+- Allenwdk/UniXNU-uke  firmware/ = {bluetooth, uke-adsp, wcn6750} config dirs only
+- TongHuaQWQ/macOS-ForUke firmware/ = patch sets + files/ (uke.dtb, panel XML,
+  UkeProgressDxe sources, headers) -- NOT the DXE binaries
+- MCC45TR/uke-project-aloha, uke-linux: source-only UEFI ports, no binaries
+- MuxYang/uke-woa-repository docs/architecture.md itself says the proprietary
+  Binaries/uke and uke.dtb "are extracted locally from the user's own device"
+- GitHub code search for uefi_a.img / Binaries/uke: only other devices (piano,
+  sde, ...) or extraction tooling.
+
+CONCLUSION: the genuine uke DXE binaries are not published anywhere. The
+real-binary FD needs the device's own uefi_a.img made readable to CI (user
+consent required) -- no public workaround exists.
