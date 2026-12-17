@@ -110,16 +110,21 @@ fi
 if [ -d "$FIRMWARE" ]; then
     echo "staging firmware (docs/firmware.md paths)"
     D="$MNT/Windows/System32/drivers"
+    STAGED_FW="$MNT/UkeDrivers/staged/firmware"
     for pair in "uke_adsp:$D/uke_adsp" "uke_audio:$D/uke_audio" "uke_qtee:$D/uke_qtee" \
                 "uke_bt:$D" "uke_touch:$D" "adreno732:$D/adreno732"; do
         src="${pair%%:*}"; dst="${pair#*:}"
         [ -d "$FIRMWARE/$src" ] || continue
-        mkdir -p "$dst"
+        mkdir -p "$dst" "$STAGED_FW/$src"
         cp -a "$FIRMWARE/$src"/. "$dst/"
+        # install-woa.ps1 (first boot) re-copies from staged\firmware into the
+        # final paths and next to the INFs (pnputil SourceDisksFiles).
+        cp -a "$FIRMWARE/$src"/. "$STAGED_FW/$src/"
     done
     if [ -d "$FIRMWARE/uke_wpss" ]; then
-        mkdir -p "$MNT/Windows/UkeDrivers/uke_wpss/firmware"
+        mkdir -p "$MNT/Windows/UkeDrivers/uke_wpss/firmware" "$STAGED_FW/uke_wpss"
         cp -a "$FIRMWARE/uke_wpss"/. "$MNT/Windows/UkeDrivers/uke_wpss/firmware/"
+        cp -a "$FIRMWARE/uke_wpss"/. "$STAGED_FW/uke_wpss/"
     fi
 fi
 
