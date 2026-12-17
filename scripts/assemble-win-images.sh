@@ -18,13 +18,14 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WIN_GIB=52
-IMG_GIB=17   # win.img content size; partition is larger, Windows expands C: on first boot (flash.py requires >= 16 GiB)
+IMG_GIB=20   # win.img content size; partition is 51.5 GiB (Windows expands C: on first boot; flash.py requires >= 16 GiB)
 INSTALL_WIM=""
 DRIVERS=""
 FIRMWARE="$ROOT/blobs/device-fw"
 BCD=""
 UEFI_EFI=""
 OUT="/sdcard/Download/windows-uke"
+WIM_INDEX=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -36,6 +37,7 @@ while [ $# -gt 0 ]; do
         --out) OUT="$2"; shift 2;;
         --win-gib) WIN_GIB="$2"; shift 2;;
         --img-gib) IMG_GIB="$2"; shift 2;;
+        --wim-index) WIM_INDEX="$2"; shift 2;;
         *) echo "unknown arg: $1"; exit 2;;
     esac
 done
@@ -70,7 +72,7 @@ rm -f "$WIN_IMG"
 # image smaller than the partition: flash.py only requires win.img >= 16 GiB
 # (WIN_IMAGE); Windows auto-expands C: to the full partition on first boot.
 truncate -s $(( IMG_GIB * 1024 * 1024 * 1024 )) "$WIN_IMG"
-mkntfs -F -Q -L Windows "$WIN_IMG" 2>&1 | tail -1
+mkntfs -F -Q -T -L Windows "$WIN_IMG" 2>&1 | tail -1
 
 MNT="$ROOT/tmp/winmnt"
 mkdir -p "$MNT"
@@ -83,8 +85,17 @@ export LD_LIBRARY_PATH=/data/data/com.termux/files/usr/lib
 " 
 trap 'su -c "umount $MNT; losetup -d \$(losetup -j '"$WIN_IMG"' | cut -d: -f1) 2>/dev/null" || true' EXIT
 
-echo "applying install.wim -> $MNT (this takes a while)"
-wimlib-imagex apply "$INSTALL_WIM" 1 "$MNT" 2>&1 | tail -3
+# pick the image index: explicit > Professional > 1
+if [ -z "${WIM_INDEX:-}" ]; then
+    WIM_INDEX=$(wimlib-imagex info "$INSTALL_WIM" 2>/dev/null | awk '
+        /^Index:/ { idx = $2 }
+        /^Name:/  { name = $0; if (name ~ /Professional/) { print idx; exit } }
+        END { if (idx != "" && NR > 0) print idx }' | head -1)
+    [ -n "$WIM_INDEX" ] || WIM_INDEX=1
+fi
+echo "applying install.wim index $WIM_INDEX -> $MNT (this takes a while)"
+wimlib-imagex info "$INSTALL_WIM" | grep -A1 -E "^Index: +$WIM_INDEX$" | head -2 || true
+wimlib-imagex apply "$INSTALL_WIM" "$WIM_INDEX" "$MNT" 2>&1 | tail -3
 
 if [ -n "$DRIVERS" ]; then
     echo "staging drivers"
@@ -140,7 +151,7 @@ mcopy -i "$ESP_IMG" "$BCD" ::/EFI/Microsoft/Boot/BCD
 echo "esp.img ready: $(du -h "$ESP_IMG" | cut -f1)"
 
 # ---- deliver ---------------------------------------------------------------
-cp -f "$WIN_IMG" "$OUT/win.img"
+cp -f --sparse=always "$WIN_IMG" "$OUT/win.img"
 cp -f "$ESP_IMG" "$OUT/esp.img"
 ( cd "$OUT" && sha256sum win.img esp.img | tee win-images.sha256 )
 echo "DONE -> $OUT/{win.img,esp.img}"

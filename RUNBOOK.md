@@ -74,3 +74,24 @@ fastboot -S 256M flash win win.img
 fastboot flash boot_b boot-uke-bootb.img
 ```
 Then slot A->B switch (KSU module ksu-uke-boot-windows) and boot.
+
+## 7. Optional: rebuild the FD from the REAL uke binaries (needs one-time consent)
+
+The current FD was compiled with the muyu stopgap for `Binaries/uke`. Our
+extractor recovers 114/116 genuine uke binaries from the device's own
+`uefi_a.img` (2 refs, Xhci*, are absent from stock uke and overlaid from a
+sibling device). To let CI use them, the 5 MB firmware file has to be
+readable by the runner -- as a DRAFT release asset (private staging):
+
+```bash
+export GH_TOKEN=$(gh auth token --user saksham-991)
+gh release create --draft uke-fw-v1 ~/woa-work/blobs/fw/uefi_a.img \
+  --repo saksham-991/uke-woa --title "uke firmware staging (delete after use)"
+gh workflow run build-bootimage.yml --repo saksham-991/uke-woa \
+  -f uefi_mode=DEBUG -f firmware_release_tag=uke-fw-v1
+# after the run:
+gh release delete uke-fw-v1 --repo saksham-991/uke-woa --yes
+```
+
+Then repack boot_b with the new FD (pack_bootimg_local.sh + add_avb_footer.py)
+and re-run the kit verifier.
