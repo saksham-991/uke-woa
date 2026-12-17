@@ -31,7 +31,40 @@ if (Test-Path $pfx) {
 bcdedit /set testsigning on | Out-Null
 L "testsigning enabled"
 
-# 3. drivers in dependency order (foundation -> buses -> storage -> leaves)
+# 3. runtime firmware staging (docs/firmware.md exact destinations)
+if (-not $SkipFirmware) {
+    $map = @(
+        @{ src = 'uke_adsp';   dst = Join-Path $root 'uke_adsp' },
+        @{ src = 'uke_qtee';   dst = Join-Path $root 'uke_qtee' },
+        @{ src = 'uke_bt';     dst = $root },                       # msbtfw12.mbn/.tlv, msnv12.bin
+        @{ src = 'uke_touch';  dst = $root },                       # novatek_nt36532_*.bin
+        @{ src = 'uke_audio';  dst = Join-Path $root 'uke_audio' }, # fs19xx.fsm
+        @{ src = 'uke_wpss';   dst = "$env:SystemRoot\UkeDrivers\uke_wpss\firmware" },
+        @{ src = 'adreno732';  dst = Join-Path $root 'adreno732' }  # gen71100_{gmu,sqe,zap}
+    )
+    foreach ($m in $map) {
+        $src = Join-Path $fw $m.src
+        if (Test-Path $src) {
+            New-Item -ItemType Directory -Force -Path $m.dst | Out-Null
+            Copy-Item (Join-Path $src '*') $m.dst -Force
+            L "staged $($m.src) -> $($m.dst)"
+        } else { L "MISS firmware dir $($m.src)" }
+    }
+    # also place firmware files next to the driver INFs: pnputil resolves
+    # [SourceDisksFiles] entries (e.g. uke_bt.inf -> msbtfw12.mbn) relative to
+    # the INF directory.
+    foreach ($m in $map) {
+        $src = Join-Path $fw $m.src
+        if (Test-Path $src) { Copy-Item (Join-Path $src '*') $drv -Force -ErrorAction SilentlyContinue }
+    }
+    # devauth.mdt is the split-mbn header; drivers expect devauth.mbn -- copy under both names
+    $da = Join-Path $root 'uke_qtee\devauth.mdt'
+    if ((Test-Path $da) -and -not (Test-Path (Join-Path $root 'uke_qtee\devauth.mbn'))) {
+        Copy-Item $da (Join-Path $root 'uke_qtee\devauth.mbn'); L "devauth.mbn created from .mdt (verify with upstream if QTEE rejects it)"
+    }
+}
+
+# 4. drivers in dependency order (foundation -> buses -> storage -> leaves)
 $order = @(
     'uke_soc_arb', 'uke_qtee',
     'uke_gpio', 'uke_spmi',
@@ -57,32 +90,6 @@ if (-not $SkipDrivers) {
     # external GPU KMD last (unsigned SYS -> sign with the same cert first if signtool exists)
     $gpuInf = Get-ChildItem (Join-Path $Staged 'Adreno732') -Filter '*.inf' -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($gpuInf) { pnputil /add-driver $gpuInf.FullName /install | Out-Null; L "installed $($gpuInf.Name) (Adreno732)" }
-}
-
-# 4. runtime firmware staging (docs/firmware.md exact destinations)
-if (-not $SkipFirmware) {
-    $map = @(
-        @{ src = 'uke_adsp';   dst = Join-Path $root 'uke_adsp' },
-        @{ src = 'uke_qtee';   dst = Join-Path $root 'uke_qtee' },
-        @{ src = 'uke_bt';     dst = $root },                       # msbtfw12.mbn/.tlv, msnv12.bin
-        @{ src = 'uke_touch';  dst = $root },                       # novatek_nt36532_*.bin
-        @{ src = 'uke_audio';  dst = Join-Path $root 'uke_audio' }, # fs19xx.fsm
-        @{ src = 'uke_wpss';   dst = "$env:SystemRoot\UkeDrivers\uke_wpss\firmware" },
-        @{ src = 'adreno732';  dst = Join-Path $root 'adreno732' }  # gen71100_{gmu,sqe,zap}
-    )
-    foreach ($m in $map) {
-        $src = Join-Path $fw $m.src
-        if (Test-Path $src) {
-            New-Item -ItemType Directory -Force -Path $m.dst | Out-Null
-            Copy-Item (Join-Path $src '*') $m.dst -Force
-            L "staged $($m.src) -> $($m.dst)"
-        } else { L "MISS firmware dir $($m.src)" }
-    }
-    # devauth.mdt is the split-mbn header; drivers expect devauth.mbn -- copy under both names
-    $da = Join-Path $root 'uke_qtee\devauth.mdt'
-    if ((Test-Path $da) -and -not (Test-Path (Join-Path $root 'uke_qtee\devauth.mbn'))) {
-        Copy-Item $da (Join-Path $root 'uke_qtee\devauth.mbn'); L "devauth.mbn created from .mdt (verify with upstream if QTEE rejects it)"
-    }
 }
 
 # 5b. uke_ufs write window (belt and suspenders: the patched INF sets these

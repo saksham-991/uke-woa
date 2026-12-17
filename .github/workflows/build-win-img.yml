@@ -114,13 +114,42 @@ jobs:
           dism /Apply-Image /ImageFile:%RUNNER_TEMP%\install.wim /Index:1 /ApplyDir:W:\
           if errorlevel 1 exit /b 1
 
-      - name: Inject uke drivers (offline DISM)
-        shell: cmd
+      - name: Inject uke drivers (offline DISM, firmware-free set only)
+        shell: pwsh
         run: |
-          for %%f in (%RUNNER_TEMP%\drv\*.inf) do (
-            dism /Image:W:\ /Add-Driver /Driver:%%f /ForceUnsigned
-            if errorlevel 1 exit /b 1
-          )
+          $ErrorActionPreference = 'Stop'
+          # Some INFs reference device firmware (e.g. uke_bt needs msbtfw12.mbn,
+          # uke_wpss needs wpss.*) that must never leave the tablet. Those are
+          # installed at first boot by unattend -> install-woa.ps1, where the
+          # firmware IS staged. Here inject only INFs whose every
+          # [SourceDisksFiles] entry exists in the driver folder.
+          $drv = "$env:RUNNER_TEMP\drv"
+          $injected = 0; $skipped = @()
+          foreach ($inf in Get-ChildItem $drv -Filter *.inf) {
+            $text = Get-Content $inf.FullName -Raw
+            $sds = [regex]::Match($text, '(?ms)^\[SourceDisksFiles\](.*?)(?=^\[|\z)')
+            $needed = @()
+            if ($sds.Success) {
+              foreach ($line in ($sds.Groups[1].Value -split "`r?`n")) {
+                $t = $line.Trim()
+                if (-not $t -or $t.StartsWith(';')) { continue }
+                $needed += ($t -split '=')[0].Trim()
+              }
+            }
+            $missing = @($needed | Where-Object { $_ -and -not (Test-Path (Join-Path $drv $_)) })
+            if ($missing.Count) {
+              $skipped += "$($inf.Name) (needs: $($missing -join ', '))"
+              continue
+            }
+            dism /Image:W:\ /Add-Driver "/Driver:$($inf.FullName)" /ForceUnsigned
+            if ($LASTEXITCODE) { throw "dism failed for $($inf.Name)" }
+            $injected++
+          }
+          Write-Host "injected: $injected"
+          $skipped | ForEach-Object { Write-Host "deferred to first boot: $_" }
+          if ($skipped.Count) {
+            $skipped -join "`n" | Set-Content "$env:RUNNER_TEMP\deferred-drivers.txt"
+          }
 
       - name: Stage installer and unattend
         shell: pwsh
