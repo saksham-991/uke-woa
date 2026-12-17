@@ -96,6 +96,22 @@ All of the following were **re-checked from the delivered bytes**, not trusted f
    UEFI run is impossible in QEMU here: the FD loads at 0xD6500000, RAM must exceed
    the FD base+size (1 GiB cap is not enough).
 
+## Hardware evidence (2026-12-17, first real boot)
+
+The UEFI was booted on the tablet from slot A (`boot_a` = `boot-uke-bootb.img`,
+sha `7063a7e4...`; slot switched by the user). Observed on-screen:
+
+- Silicium UEFI runs to BDS: repeated `JKE: [BDS-ENTRY] EfiBootManagerBoot
+  returned Status=Not Found` and `Failed to Find an Operating System!`.
+- `UkeUsbHostDxe` loads; USB port stays in device mode (UFP), `srcOk=0`,
+  VBUS state `0x534B4950`, attach/detach polling loop (cosmetic).
+- `proxy unvote done subsysId=1 hold_time=3148ms` (normal power proxy).
+
+Interpretation: the UEFI itself boots on hardware; BDS has no boot option
+because slot A has no ESP/Windows partition. This is the expected result of
+the slot-A smoke test, NOT a Windows boot. Windows boot remains unproven.
+To return to Android: `fastboot --set-active=b`.
+
 ## Known issues / open items
 
 See `BLOCKERS.md` for the full list with resolution paths. Short version:

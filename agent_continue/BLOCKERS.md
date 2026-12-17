@@ -3,7 +3,12 @@
 Each blocker: what it is, what has been verified, what is needed to close it.
 "UNVERIFIED IN REPO" = no upstream source documents it.
 
-## B1 -- Hardware flash + boot not attempted (needs the physical tablet)
+## B1 -- Hardware boot: UEFI VERIFIED, Windows still unproven
+
+- 2026-12-17: the UEFI (`boot-uke-bootb.img` flashed to slot A) boots on the
+  tablet to BDS. It reports `Status=Not Found` / `Failed to Find an Operating
+  System!` because no ESP/Windows partition exists in that test setup.
+- Still open: the full Windows boot (GPT + esp + win + boot_b flash).
 
 - The flash sequence (verbatim from upstream `flash.py:390-400`):
   `fastboot flash esp esp.img`, `fastboot -S 256M flash win win.img`,
