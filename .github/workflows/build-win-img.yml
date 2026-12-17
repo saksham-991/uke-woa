@@ -160,8 +160,11 @@ jobs:
           # (it is copied into win.img by scripts/stage-firmware-winimg.sh on
           # the device, which mounts this image read-write once).
           New-Item -ItemType Directory -Force -Path "$w\UkeDrivers\staged" | Out-Null
-          Copy-Item .\windows\install-woa.ps1 "$w\UkeDrivers\install-woa.ps1" -Force
+          # uke_ufs is the BOOT storage miniport: keep its binary at the service
+          # path too (PnP would copy it there at install; boot needs it early).
+          Copy-Item "$env:RUNNER_TEMP\drv\uke_ufs.sys" "$w\Windows\System32\drivers\uke_ufs.sys" -Force
           Copy-Item "$env:RUNNER_TEMP\drv\*" "$w\UkeDrivers\staged\drivers" -Force -Recurse -ErrorAction SilentlyContinue
+          Copy-Item .\windows\install-woa.ps1 "$w\UkeDrivers\install-woa.ps1" -Force
           New-Item -ItemType Directory -Force -Path "$w\Windows\Panther" | Out-Null
           Copy-Item .\windows\unattend.xml "$w\Windows\Panther\unattend.xml" -Force
           Write-Host "staged firmware/installer/unattend"
@@ -175,13 +178,19 @@ jobs:
             @{ n = 'winload.efi';     p = "$w\Windows\System32\winload.efi" },
             @{ n = 'ntoskrnl.exe';    p = "$w\Windows\System32\ntoskrnl.exe" },
             @{ n = 'ntfs.sys';        p = "$w\Windows\System32\drivers\ntfs.sys" },
-            @{ n = 'uke_ufs.sys';     p = "$w\Windows\System32\drivers\uke_ufs.sys" },
-            @{ n = 'uke_kbd.sys';     p = "$w\Windows\System32\drivers\uke_kbd.sys" },
             @{ n = 'unattend.xml';   p = "$w\Windows\Panther\unattend.xml" }
           )
+          # Offline-injected drivers live in the DriverStore (copied to
+          # drivers\ by PnP at install, not by DISM) -- search there.
+          $store = "$w\Windows\System32\DriverStore\FileRepository"
+          $storeChecks = @('uke_ufs.sys', 'uke_kbd.sys', 'uke_soc_arb.sys', 'uke_qtee.sys')
           for ($r = 1; $r -le 4; $r++) {
             foreach ($c in $checks) {
               if (-not (Test-Path $c.p)) { throw "round $r`: missing $($c.n) at $($c.p)" }
+            }
+            foreach ($sc in $storeChecks) {
+              $hit = Get-ChildItem $store -Recurse -Filter $sc -ErrorAction SilentlyContinue | Select-Object -First 1
+              if (-not $hit) { throw "round $r`: $sc not in DriverStore" }
             }
             $nfiles = (Get-ChildItem $w -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
             if ($nfiles -lt 20000) { throw "round $r`: only $nfiles files -- image looks empty" }
