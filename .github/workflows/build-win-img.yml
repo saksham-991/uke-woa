@@ -216,7 +216,8 @@ jobs:
           try {
             $buf = New-Object byte[] (64MB); $left = $len
             while ($left -gt 0) {
-              $n = $in.Read($buf, 0, [Math]::Min($buf.Length, $left))
+              $want = if ($left -lt $buf.Length) { [int]$left } else { $buf.Length }
+              $n = $in.Read($buf, 0, $want)
               if ($n -le 0) { throw 'unexpected EOF reading VHD' }
               $out.Write($buf, 0, $n); $left -= $n
             }
@@ -231,13 +232,75 @@ jobs:
           (Get-FileHash $raw -Algorithm SHA256).Hash.ToLower() + "  win.img" | Set-Content "$env:RUNNER_TEMP\win.img.sha256"
           Get-Content "$env:RUNNER_TEMP\win.img.sha256"
 
-      - name: Upload win.img volumes
+      - name: Upload win.img volume 1
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: uke-win-img
-          path: |
-            ${{ runner.temp }}\win.img.7z.*
-            ${{ runner.temp }}\win.img.sha256
+          name: uke-win-img-vol1
+          path: ${{ runner.temp }}\win.img.7z.001
+          if-no-files-found: ignore
           retention-days: 90
+          compression-level: 0
+      - name: Upload win.img volume 2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-vol2
+          path: ${{ runner.temp }}\win.img.7z.002
+          if-no-files-found: ignore
+          retention-days: 90
+          compression-level: 0
+      - name: Upload win.img volume 3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-vol3
+          path: ${{ runner.temp }}\win.img.7z.003
+          if-no-files-found: ignore
+          retention-days: 90
+          compression-level: 0
+      - name: Upload win.img volume 4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-vol4
+          path: ${{ runner.temp }}\win.img.7z.004
+          if-no-files-found: ignore
+          retention-days: 90
+          compression-level: 0
+      - name: Upload win.img volume 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-vol5
+          path: ${{ runner.temp }}\win.img.7z.005
+          if-no-files-found: ignore
+          retention-days: 90
+          compression-level: 0
+      - name: Upload win.img volume 6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-vol6
+          path: ${{ runner.temp }}\win.img.7z.006
+          if-no-files-found: ignore
+          retention-days: 90
+          compression-level: 0
+      - name: Upload win.img volume 7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-vol7
+          path: ${{ runner.temp }}\win.img.7z.007
+          if-no-files-found: ignore
+          retention-days: 90
+          compression-level: 0
+      - name: Upload win.img volume 8
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-vol8
+          path: ${{ runner.temp }}\win.img.7z.008
+          if-no-files-found: ignore
+          retention-days: 90
+          compression-level: 0
+      - name: Upload win.img checksum
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-win-img-sha
+          path: ${{ runner.temp }}\win.img.sha256
           if-no-files-found: error
+          retention-days: 90
           compression-level: 0

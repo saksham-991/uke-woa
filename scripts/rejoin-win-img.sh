@@ -17,10 +17,14 @@ TMP="$ROOT/tmp"
 export GH_TOKEN=$(gh auth token --user saksham-991)
 
 mkdir -p "$VOL_DIR" "$TMP"
-echo "[1/4] downloading volumes from run $RUN"
-gh run download "$RUN" --repo saksham-991/uke-woa -n uke-win-img -D "$VOL_DIR" 2>&1 | tail -1
-ls -la "$VOL_DIR"
-# the artifact keeps repo-relative paths; find files wherever they landed
+echo "[1/4] downloading volume artifacts from run $RUN"
+for i in 1 2 3 4 5 6 7 8; do
+    name=$(printf 'uke-win-img-vol%d' "$i")
+    gh run download "$RUN" --repo saksham-991/uke-woa -n "$name" -D "$VOL_DIR" 2>/dev/null \
+        && echo "  got $name" || echo "  $name: absent (fine)"
+done
+gh run download "$RUN" --repo saksham-991/uke-woa -n uke-win-img-sha -D "$VOL_DIR" 2>&1 | tail -1
+# gh keeps repo-relative paths; find files wherever they landed
 VOLS=$(find "$VOL_DIR" -name 'win.img.7z.*' | sort)
 [ -n "$VOLS" ] || { echo "no win.img.7z.* volumes found"; exit 1; }
 EXPECTED_SHA_FILE=$(find "$VOL_DIR" -name 'win.img.sha256' | head -1)
