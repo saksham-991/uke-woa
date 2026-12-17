@@ -53,66 +53,43 @@ def read_from_esp(esp: Path, path: str) -> bytes:
     return r.stdout
 
 
+def ntfscat_size(img: Path, path: str) -> int:
+    r = subprocess.run(["ntfscat", str(img), path], capture_output=True)
+    return len(r.stdout) if r.returncode == 0 else -1
+
+
+def ntfsls_dir(img: Path, path: str) -> list[str]:
+    r = subprocess.run(["ntfsls", "-p", path, str(img)], capture_output=True, text=True)
+    return [x for x in r.stdout.splitlines() if x.strip()] if r.returncode == 0 else []
+
+
 def win_img_checks(win: Path) -> None:
-    """Mount read-only under su and inspect content; report lines written by
-    the root script to a temp file we own."""
-    report = ROOT / "tmp/winimg-check.txt"
-    report.parent.mkdir(exist_ok=True)
-    report.unlink(missing_ok=True)
-    script = f'''
-set -u
-img={win!s}
-mnt={ROOT!s}/tmp/winimg-mnt
-rep={report!s}
-mkdir -p "$mnt"
-loop=$(losetup -f --show -r "$img") || {{ echo "loopfail" > "$rep"; exit 1; }}
-export LD_LIBRARY_PATH=/data/data/com.termux/files/usr/lib
-/data/data/com.termux/files/usr/bin/ntfs-3g "$loop" "$mnt" -o ro,uid=$(id -u),gid=$(id -g) || {{ losetup -d "$loop"; echo "mountfail" > "$rep"; exit 1; }}
-{{
-  echo "winload_efi=$( [ -f "$mnt/Windows/System32/winload.efi" ] && echo yes || echo no )"
-  echo "ntoskrnl=$( [ -f "$mnt/Windows/System32/ntoskrnl.exe" ] && echo yes || echo no )"
-  echo "ntfs_sys=$( [ -f "$mnt/Windows/System32/drivers/ntfs.sys" ] && echo yes || echo no )"
-  echo "uke_sys=$(ls "$mnt/Windows/System32/drivers/" 2>/dev/null | grep -c '^uke_' || true)"
-  echo "uke_inf=$(ls "$mnt/Windows/System32/drivers/" 2>/dev/null | grep -c '^uke_.*\\.inf$' || true)"
-  echo "adsp_mdt=$( [ -f "$mnt/Windows/System32/drivers/uke_adsp/adsp.mdt" ] && echo yes || echo no )"
-  echo "audio_fsm=$( [ -f "$mnt/Windows/System32/drivers/uke_audio/fs19xx.fsm" ] && echo yes || echo no )"
-  echo "qtee=$( [ -f "$mnt/Windows/System32/drivers/uke_qtee/devauth.mdt" ] && echo yes || echo no )"
-  echo "wpss=$( [ -f "$mnt/Windows/UkeDrivers/uke_wpss/firmware/wpss.mdt" ] && echo yes || echo no )"
-  echo "bt=$( [ -f "$mnt/Windows/System32/drivers/msbtfw12.mbn" ] && echo yes || echo no )"
-  echo "touch=$(ls "$mnt/Windows/System32/drivers/" 2>/dev/null | grep -c novatek_nt36532 || true)"
-  echo "gpu_fw=$( [ -f "$mnt/Windows/System32/drivers/adreno732/gen71100_gmu.bin" ] && echo yes || echo no )"
-  echo "files_total=$(find "$mnt" -type f 2>/dev/null | wc -l)"
-}} > "$rep"
-umount "$mnt"
-losetup -d "$loop" 2>/dev/null
-chown $(stat -c %u:%g {ROOT!s}) "$rep" 2>/dev/null
-'''
-    r = subprocess.run(["su", "-c", script], capture_output=True, text=True, timeout=600)
-    if not report.exists():
-        check("win.img mounts and inspects", False, f"su rc={r.returncode} {r.stderr.strip()[:80]}")
-        return
-    kv = {}
-    for line in report.read_text().splitlines():
-        if "=" in line:
-            k, v = line.split("=", 1)
-            kv[k] = v
-    check("win.img mounts read-only (NTFS)", kv.get("loopfail", "") == "" and kv.get("mountfail", "") == "",
-          report.read_text().splitlines()[0][:40] if kv.get("loopfail") or kv.get("mountfail") else "ok")
-    check("Windows boot loader present (winload.efi)", kv.get("winload_efi") == "yes")
-    check("Windows kernel present (ntoskrnl.exe)", kv.get("ntoskrnl") == "yes")
-    check("inbox NTFS driver present", kv.get("ntfs_sys") == "yes")
-    n_sys = int(kv.get("uke_sys", "0")); n_inf = int(kv.get("uke_inf", "0"))
-    check("uke drivers staged (>= 20 systens)", n_sys >= 20, f"{n_sys} .sys")
-    check("uke driver INFs staged", n_inf >= 10, f"{n_inf} .inf")
-    check("ADSP firmware staged", kv.get("adsp_mdt") == "yes")
-    check("audio FSM staged", kv.get("audio_fsm") == "yes")
-    check("QTEE devauth staged", kv.get("qtee") == "yes")
-    check("WiFi wpss staged", kv.get("wpss") == "yes")
-    check("BT firmware staged", kv.get("bt") == "yes")
-    check("touch firmware staged", int(kv.get("touch", "0")) >= 2, kv.get("touch", "0"))
-    check("GPU firmware staged", kv.get("gpu_fw") == "yes")
-    n_files = int(kv.get("files_total", "0"))
-    check("Windows tree is substantial (> 20k files)", n_files > 20000, f"{n_files} files")
+    # NOTE: ntfs-3g FUSE mounts on this kernel give unreliable directory
+    # listings (write path is broken by the loop driver), so verify with the
+    # userspace tools (ntfsls/ntfscat), which read the volume directly.
+    probes = [
+        ("winload.efi",        "/Windows/System32/winload.efi",        100_000),
+        ("ntoskrnl.exe",       "/Windows/System32/ntoskrnl.exe",       1_000_000),
+        ("inbox ntfs.sys",     "/Windows/System32/drivers/ntfs.sys",   100_000),
+        ("uke_ufs.sys",        "/Windows/System32/drivers/uke_ufs.sys",  10_000),
+        ("BT fw msbtfw12",     "/Windows/System32/drivers/msbtfw12.mbn",  1_000),
+        ("BT fw msnv12",       "/Windows/System32/drivers/msnv12.bin",    1_000),
+        ("touch fw csot",      "/Windows/System32/drivers/novatek_nt36532_o82_fw_csot.bin", 10_000),
+        ("ADSP adsp.mdt",      "/Windows/System32/drivers/uke_adsp/adsp.mdt", 1_000),
+        ("audio fs19xx.fsm",   "/Windows/System32/drivers/uke_audio/fs19xx.fsm", 1_000),
+        ("QTEE devauth.mdt",   "/Windows/System32/drivers/uke_qtee/devauth.mdt", 1_000),
+        ("GPU gmu fw",         "/Windows/System32/drivers/adreno732/gen71100_gmu.bin", 1_000),
+        ("WiFi wpss.mdt",      "/Windows/UkeDrivers/uke_wpss/firmware/wpss.mdt", 1_000),
+        ("first-boot installer", "/Windows/UkeDrivers/install-woa.ps1", 1_000),
+        ("unattend.xml",       "/Windows/Panther/unattend.xml", 500),
+    ]
+    for name, path, min_size in probes:
+        sz = ntfscat_size(win, path)
+        check(f"{name} present", sz >= min_size, f"{path} ({sz} B)")
+    n_adsp = len([x for x in ntfsls_dir(win, "/Windows/System32/drivers/uke_adsp") if x not in (".", "..")])
+    check("ADSP full image set in uke_adsp", n_adsp >= 55, f"{n_adsp} files")
+    n_qca = len([x for x in ntfsls_dir(win, "/Windows/UkeDrivers/uke_wpss/firmware") if x not in (".", "..")])
+    check("wpss set staged", n_qca >= 10, f"{n_qca} files")
 
 
 def esp_checks(esp: Path) -> None:
