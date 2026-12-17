@@ -3,12 +3,17 @@
 Each blocker: what it is, what has been verified, what is needed to close it.
 "UNVERIFIED IN REPO" = no upstream source documents it.
 
-## B1 -- Hardware boot: UEFI VERIFIED, Windows still unproven
+## B1 -- Hardware boot: UEFI VERIFIED, Windows boot attempted (0xED -> fixed image pending)
 
 - 2026-12-17: the UEFI (`boot-uke-bootb.img` flashed to slot A) boots on the
   tablet to BDS. It reports `Status=Not Found` / `Failed to Find an Operating
   System!` because no ESP/Windows partition exists in that test setup.
-- Still open: the full Windows boot (GPT + esp + win + boot_b flash).
+- 2026-12-17 (second session): full GPT + esp + win + boot_a flash done from a
+  PC. First Windows boot reached kernel and BSOD'd with
+  `UNMOUNTABLE_BOOT_VOLUME (0xED)`: the win.img NTFS was 512-byte-sector while
+  the UFS is 4Kn. The image was rebuilt with a 4096-byte NTFS volume
+  (wimlib capture/apply on a 4Kn VHDX; see HANDOFF.md session update) and
+  re-flashed. Boot result pending.
 
 - The flash sequence (verbatim from upstream `flash.py:390-400`):
   `fastboot flash esp esp.img`, `fastboot -S 256M flash win win.img`,
@@ -101,3 +106,21 @@ Each blocker: what it is, what has been verified, what is needed to close it.
   disk's last usable LBA), 251 blocks past the partition end. This mirrors
   upstream's `32455424..61949946` style window (window end = disk extent, not
   partition end). Not a blocker -- documented so nobody "fixes" it later.
+
+## B11 -- CI built a 512-sector NTFS for a 4Kn device (CLOSED)
+
+- `build-win-img.yml` created a fixed VHD (512-byte sectors) and ran
+  `Format-Volume` on it, so win.img's NTFS had 512-byte sectors. On the 4Kn UFS
+  the kernel cannot remount it: `UNMOUNTABLE_BOOT_VOLUME (0xED)`.
+- Fix: the workflow now creates a fixed VHDX with qemu-img, flips its
+  sector-size metadata to 4096 (`scripts/patch_vhdx_4kn.py`), formats NTFS on
+  the mounted 4Kn disk and extracts the raw payload from the VHDX BAT
+  (`scripts/extract_vhdx_payload.py`). Verified locally by the same procedure
+  (ntfsinfo: bytes/sector 4096) -- CI run still to be done.
+
+## B12 -- fastboot 37.x is incompatible with this ABL
+
+- platform-tools 37.0.x: `fastboot -S 256M flash win` aborts with
+  `std::bad_alloc` after `Fetching super ... FAILED (remote: 'unknown command')`.
+- platform-tools 34.0.5 flashes the same image fine (63/63 sparse chunks).
+  Use r34 for this device.

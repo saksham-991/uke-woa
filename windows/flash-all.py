@@ -37,6 +37,9 @@ Usage:
   python flash-all.py --kit . --restore-gpt   # put the stock GPT back
   python flash-all.py --kit . --verify-only   # rounds 1-2 only, no device
   python flash-all.py --kit . --dry-run       # print commands, touch nothing
+  python flash-all.py --kit . --win-sha256 <hex>
+                                             # accept a patched win.img hash
+                                             # (e.g. after WIN-IMG-PATCH)
 """
 from __future__ import annotations
 
@@ -46,6 +49,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 import zlib
 from pathlib import Path
 
@@ -90,7 +94,7 @@ def sha256_stream(proc: subprocess.Popen) -> str:
 
 
 # ------------------------------------------------------------------ round 1
-def round1_files(kit: Path, need_win: bool) -> None:
+def round1_files(kit: Path, need_win: bool, win_extra: set[str]) -> None:
     print("\n==== Round 1: file integrity ====")
     required = ["esp.img", "boot-uke-bootb.img", "gpt-windows0.bin", "gpt-stock0.bin"]
     for name in required:
@@ -109,6 +113,11 @@ def round1_files(kit: Path, need_win: bool) -> None:
         if name.startswith("win-img/") and not need_win:
             continue
         got = sha256_file(p)
+        if name == "win.img":
+            # a patched image (WIN-IMG-PATCH devauth fix) changes the hash by
+            # design; extra accepted hashes come from --win-sha256
+            ok(got == want or got in win_extra, f"{name} sha256", got[:16])
+            continue
         ok(got == want, f"{name} sha256", got[:16])
     if need_win and not (kit / "win.img").is_file():
         seven = shutil.which("7z") or shutil.which("7zz")
@@ -122,7 +131,8 @@ def round1_files(kit: Path, need_win: bool) -> None:
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             )
             got = sha256_stream(proc)
-            ok(got == EXPECT["win.img"], "win.img (streamed from archive) sha256", got[:16])
+            ok(got == EXPECT["win.img"] or got in win_extra,
+               "win.img (streamed from archive) sha256", got[:16])
 
 
 # ------------------------------------------------------------------ round 2
@@ -200,20 +210,54 @@ def round2_gpt(kit: Path) -> dict | None:
 
 # ------------------------------------------------------------------ fastboot
 class Fb:
+    # fastboot on the tablet can wedge (see handoff); reads are retried, writes
+    # get a generous timeout because a 29 GiB flash legitimately takes minutes.
+    READ_TIMEOUT = 120
+    WRITE_TIMEOUT = 1800
+    RETRIES = 3
+
     def __init__(self, exe: str, dry: bool):
         self.exe, self.dry = exe, dry
 
-    def run(self, *args: str, check: bool = True, capture: bool = False) -> str:
+    def run(self, *args: str, check: bool = True, capture: bool = False,
+            allow_avb_probe_noise: bool = False) -> str:
         line = "fastboot " + " ".join(args)
         print("  $ " + line)
         if self.dry:
             return ""
-        p = subprocess.run([self.exe, *args], capture_output=True, text=True, errors="replace")
-        out = (p.stdout or "") + (p.stderr or "")
-        if check and (p.returncode != 0 or "FAILED" in out.upper()):
-            print(out.strip()[:800])
-            raise SystemExit(f"fastboot failed: {line}")
-        return out if capture else ""
+        read_only = args[0] in ("devices", "getvar", "getvar all", "oem", "--version", "version")
+        timeout = self.READ_TIMEOUT if read_only else self.WRITE_TIMEOUT
+        attempts = self.RETRIES if read_only else 1
+        last = ""
+        for i in range(attempts):
+            try:
+                p = subprocess.run([self.exe, *args], capture_output=True, text=True,
+                                   errors="replace", timeout=timeout)
+            except subprocess.TimeoutExpired:
+                last = f"TIMEOUT after {timeout}s"
+                print(f"  !!    {line} -> {last} (attempt {i+1}/{attempts})")
+                if i + 1 < attempts:
+                    time.sleep(5)
+                    continue
+                raise SystemExit(
+                    f"fastboot wedged: {line}\n"
+                    "If the device is still connected, force-reboot it into fastboot "
+                    "(power + volume-down) and rerun.")
+            out = (p.stdout or "") + (p.stderr or "")
+            if allow_avb_probe_noise:
+                # 'fastboot flash partition:N' probes the target for an AVB footer;
+                # on this ABL that probe fails harmlessly ("Fetching super ...
+                # FAILED", "skip copying ... avb footer") while the raw write
+                # itself succeeds. Only the write result matters.
+                out = "\n".join(l for l in out.splitlines()
+                                if not any(k in l.lower() for k in (
+                                    "fetching super", "failed to fetch first",
+                                    "skip copying", "avb footer")))
+            if check and (p.returncode != 0 or "FAILED" in out.upper()):
+                print(out.strip()[:800])
+                raise SystemExit(f"fastboot failed: {line}")
+            return out if capture else ""
+        return ""
 
 
 def main() -> int:
@@ -225,15 +269,23 @@ def main() -> int:
     ap.add_argument("--skip-gpt", action="store_true", help="do not rewrite the GPT")
     ap.add_argument("--restore-gpt", action="store_true", help="write the stock GPT back and stop")
     ap.add_argument("--skip-win", action="store_true", help="do not flash win.img (UEFI-only test)")
+    ap.add_argument("--win-sha256", action="append", default=[], metavar="HEX",
+                    help="additional accepted sha256 for win.img (e.g. the image after WIN-IMG-PATCH)")
     ap.add_argument("--verify-only", action="store_true", help="rounds 1-2 only (no device needed)")
     ap.add_argument("--fastboot", default=shutil.which("fastboot") or "fastboot")
     args = ap.parse_args()
 
     kit: Path = args.kit
     need_win = not args.skip_win and not args.restore_gpt
+    win_extra: set[str] = set()
+    for h in args.win_sha256:
+        h = h.strip().lower()
+        if len(h) != 64 or any(c not in "0123456789abcdef" for c in h):
+            raise SystemExit(f"--win-sha256 is not a 64-char hex sha256 digest: {h!r}")
+        win_extra.add(h)
     fb = Fb(args.fastboot, args.dry_run)
 
-    round1_files(kit, need_win)
+    round1_files(kit, need_win, win_extra)
     target = round2_gpt(kit)
     if FAILS:
         print(f"\nABORT: {len(FAILS)} failed check(s): " + "; ".join(FAILS))
@@ -256,7 +308,7 @@ def main() -> int:
 
     if args.restore_gpt:
         print("\n==== Restore stock GPT ====")
-        fb.run("flash", "partition:0", str(kit / "gpt-stock0.bin"))
+        fb.run("flash", "partition:0", str(kit / "gpt-stock0.bin"), allow_avb_probe_noise=True)
         print("\nStock GPT restored. Reflash the stock ROM if Android does not boot.")
         return 0
 
@@ -276,7 +328,7 @@ def main() -> int:
     # ------------------------------------------------------------- execution
     print("\n==== Flashing ====")
     if not args.skip_gpt:
-        fb.run("flash", "partition:0", str(kit / "gpt-windows0.bin"))
+        fb.run("flash", "partition:0", str(kit / "gpt-windows0.bin"), allow_avb_probe_noise=True)
         fb.run("erase", "metadata")
         fb.run("erase", "userdata")
 
@@ -296,7 +348,8 @@ def main() -> int:
                                cwd=kit, check=True, stdout=subprocess.DEVNULL)
         if not args.dry_run:
             got = sha256_file(raw)
-            if not ok(got == EXPECT["win.img"], "extracted win.img sha256", got[:16]):
+            if not ok(got == EXPECT["win.img"] or got in win_extra,
+                      "extracted win.img sha256", got[:16]):
                 print("\nABORT: extracted win.img does not match.")
                 return 1
         fb.run("-S", "256M", "flash", "win", str(raw))

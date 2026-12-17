@@ -92,21 +92,36 @@ jobs:
           Write-Host "install.wim: $($wim.Length) bytes"
           if ($wim.Length -lt 1GB) { throw 'install.wim suspiciously small' }
 
-      - name: Create + format the NTFS VHD
+      - name: Create + format the NTFS VHD (4Kn -- the uke UFS is 4Kn)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $gib = [int]"${{ inputs.img_gib }}"
           if ($gib -lt 16) { throw 'img_gib must be >= 16 (upstream WIN_IMAGE minimum)' }
-          $vhd = "$env:RUNNER_TEMP\win.vhd"
-          New-VHD -Path $vhd -SizeBytes ($gib * 1GB) -Fixed | Out-Null
+          # The uke UFS is 4Kn (4096-byte logical sectors) and uke_ufs requires
+          # bLogicalBlockSize == 4096 (uke_ufs_codec.c UkeUfsUnitHasWriteGeometry).
+          # An NTFS made on a 512-byte VHD cannot mount there: first boot dies
+          # with UNMOUNTABLE_BOOT_VOLUME (0xED). Build a 4Kn VHDX instead:
+          # qemu-img makes a fixed VHDX, scripts/patch_vhdx_4kn.py flips the
+          # sector-size metadata to 4096, Windows mounts it as a 4Kn disk and
+          # Format-Volume then writes NTFS with 4096-byte sectors.
+          choco install qemu --no-progress -y | Out-Null
+          $qemuImg = (Get-Command qemu-img).Source
+          $vhd = "$env:RUNNER_TEMP\win.vhdx"
+          & $qemuImg create -f vhdx -o subformat=fixed,block_size=1M $vhd (($gib + 1) * 1GB)
+          if ($LASTEXITCODE) { throw 'qemu-img create failed' }
+          python .\scripts\patch_vhdx_4kn.py $vhd
+          if ($LASTEXITCODE) { throw 'vhdx 4Kn patch failed' }
           $disk = Mount-DiskImage -ImagePath $vhd -PassThru
-          Start-Sleep -Seconds 2
+          Start-Sleep -Seconds 3
           $d = $disk | Get-Disk
+          if ($d.LogicalSectorSize -ne 4096) { throw "VHDX did not mount as 4Kn (logical=$($d.LogicalSectorSize))" }
           Initialize-Disk -Number $d.Number -PartitionStyle MBR
-          $p = New-Partition -DiskNumber $d.Number -UseMaximumSize -DriveLetter W
+          $p = New-Partition -DiskNumber $d.Number -UseMaximumSize -Alignment 1048576 -DriveLetter W
           Format-Volume -Partition $p -FileSystem NTFS -NewFileSystemLabel 'Windows' -Confirm:$false | Out-Null
-          Write-Host "NTFS ready on W:"
+          $fs = fsutil fsinfo ntfsinfo W: | Select-String 'Bytes Per Sector'
+          if ("$fs" -notmatch '4096') { throw "NTFS is not 4Kn: $fs" }
+          Write-Host "4Kn NTFS ready on W: ($fs)"
 
       - name: Apply Windows image (DISM)
         shell: cmd
@@ -202,40 +217,24 @@ jobs:
             Write-Host "round $r`: PASS ($nfiles files, ARM64 kernel)"
           }
 
-      - name: Dismount, strip VHD footer, compress + split
+      - name: Dismount, extract raw NTFS, compress + split
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $vhd = "$env:RUNNER_TEMP\win.vhd"
+          $gib = [int]"${{ inputs.img_gib }}"
+          $vhd = "$env:RUNNER_TEMP\win.vhdx"
           Dismount-DiskImage -ImagePath $vhd | Out-Null
           Start-Sleep -Seconds 2
-          # Fixed VHD = raw disk image + 512-byte footer at the end, and the
-          # disk is MBR-partitioned -- strip BOTH so win.img is a pure NTFS
-          # volume (flashing it into the win GPT partition otherwise puts an
-          # MBR inside the volume and Windows cannot boot it).
+          # The 4Kn VHDX holds [MBR][1 MiB gap][NTFS partition]. Extract the
+          # partition payload as raw win.img: it must be a PURE NTFS volume --
+          # flashing an MBR into the win GPT partition breaks the boot.
           $raw = "$env:RUNNER_TEMP\win.img"
-          $in = [IO.File]::OpenRead($vhd)
-          try {
-            $mbr = New-Object byte[] 512
-            [void]$in.Read($mbr, 0, 512)
-            $startLba = [BitConverter]::ToUInt32($mbr, 446 + 8)
-            if ($mbr[510] -ne 0x55 -or $mbr[511] -ne 0xAA) { throw 'no MBR signature in VHD' }
-            $offset = [int64]$startLba * 512
-            Write-Host "MBR partition 1 starts at $offset bytes -- stripping"
-            $in.Seek($offset, [IO.SeekOrigin]::Begin) | Out-Null
-            $len = (Get-Item $vhd).Length - 512 - $offset
-          } catch { $in.Close(); throw }
-          $out = [IO.File]::Create($raw)
-          try {
-            $buf = New-Object byte[] (64MB); $left = $len
-            while ($left -gt 0) {
-              $want = if ($left -lt $buf.Length) { [int]$left } else { $buf.Length }
-              $n = $in.Read($buf, 0, $want)
-              if ($n -le 0) { throw 'unexpected EOF reading VHD' }
-              $out.Write($buf, 0, $n); $left -= $n
-            }
-          } finally { $in.Close(); $out.Close() }
-          Write-Host "raw win.img: $((Get-Item $raw).Length) bytes"
+          python .\scripts\extract_vhdx_payload.py $vhd $raw 1048576 ($gib * 1GB)
+          if ($LASTEXITCODE) { throw 'payload extraction failed' }
+          $fs = [IO.File]::OpenRead($raw)
+          try { $bs = New-Object byte[] 512; [void]$fs.Read($bs, 0, 512) } finally { $fs.Close() }
+          if ([BitConverter]::ToUInt16($bs, 0x0B) -ne 4096) { throw 'extracted NTFS is not 4096-sector' }
+          Write-Host "raw win.img: $((Get-Item $raw).Length) bytes (4096-byte NTFS)"
           # tar+gzip via 7z volumes: 7z -mx1 keeps it fast; 3.8 GiB volumes so
           # each artifact stays below the 10 GiB limit.
           $sevenZip = "${env:ProgramFiles}\7-Zip\7z.exe"

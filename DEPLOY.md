@@ -30,6 +30,33 @@ its write window"). `scripts/patch_uke_ufs.py` patches the constants,
 the host test and the INF defaults (the upstream values were the 256 GB
 "sheng" window).
 
+## 4Kn NTFS -- REQUIRED (the uke UFS is 4Kn)
+
+The UFS reports 4096-byte logical blocks (`bLogicalBlockSize` exponent 12) and
+`uke_ufs` enforces that (`UkeUfsUnitHasWriteGeometry`,
+`drivers/uke-ufs/src/uke_ufs_codec.c`). **win.img's NTFS must therefore be
+formatted with 4096-byte sectors.**
+
+A 512-byte-sector NTFS still lets UEFI load winload + kernel (the firmware
+block I/O is sector-agnostic), but the kernel remounts through `uke_ufs` and
+dies with `UNMOUNTABLE_BOOT_VOLUME (0xED)` -- observed on hardware 2026-12-17.
+`build-win-img.yml` now formats NTFS on a 4Kn VHDX (`qemu-img` fixed VHDX +
+`scripts/patch_vhdx_4kn.py`) and extracts the payload with
+`scripts/extract_vhdx_payload.py`.
+
+## fastboot quirks on this ABL
+
+- **platform-tools 34.0.5 works; 37.x does not.** With 37.x,
+  `fastboot -S 256M flash win ...` aborts with
+  `libc++abi: terminating ... std::bad_alloc` after an AVB-footer probe
+  (`Fetching super ... FAILED (remote: 'unknown command')`). r34 flashes the
+  same image in 63 sparse chunks, all OKAY.
+- **`fastboot flash partition:0` is cached.** The write reports OKAY but the
+  running bootloader keeps its old in-memory GPT: `getvar partition-size:esp`
+  stays "not found". `fastboot reboot-bootloader` re-reads the disk and the new
+  table becomes live. Never flash anything between the GPT write and that
+  reboot.
+
 ## Flash order (verbatim from flash.py)
 
     fastboot flash esp esp.img            # flash.py:395

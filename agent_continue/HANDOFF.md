@@ -5,6 +5,54 @@ The tablet is about to be wiped: **everything needed to continue is in this pack
 in the GitHub Release linked from `RELEASE_LINKS.md`, and (for `win.img`) at the
 file-hoster link in `win.img.download`.**
 
+## SESSION UPDATE 2026-12-17 (second hardware session -- flashing)
+
+The tablet was connected in fastboot and the flash was executed from a Windows
+PC. What was done and learned:
+
+1. **Kit reassembled from the Release + gofile** (all hashes matched).
+2. **GPT written** with `fastboot flash partition:0 gpt-windows0.bin`. The
+   write reports OKAY but the bootloader caches the old table -- after
+   `fastboot reboot-bootloader` the new layout was live: userdata 53.8 GiB,
+   esp 512 MiB, win 51.5 GiB. **Do not flash anything before that reboot.**
+3. **esp + win flashed, boot_a (UEFI) flashed, slot a set active.**
+   - fastboot 37.x crashes on `-S 256M flash win` (`std::bad_alloc` after an AVB
+     probe). platform-tools **34.0.5** works (63/63 sparse chunks OKAY).
+4. **First real Windows boot: BSOD `UNMOUNTABLE_BOOT_VOLUME (0xED)`** -- but the
+   display came up, proving the UEFI -> bootmgfw -> winload -> kernel chain.
+5. **Root cause found: win.img's NTFS was formatted with 512-byte sectors**
+   (the CI built it on a 512-byte VHD) while the UFS is 4Kn and `uke_ufs`
+   requires 4096 (`UkeUfsUnitHasWriteGeometry`). The kernel cannot remount the
+   boot volume -> 0xED.
+6. **win.img rebuilt with 4096-byte NTFS** without re-downloading media:
+   - wrap the old volume in a 512 VHD (MBR + partition at 1 MiB + footer),
+   - `wimlib-imagex capture` the mounted volume (DISM hung on a VHD volume --
+     zero I/O; wimlib does not),
+   - `qemu-img` fixed VHDX, patched to 4Kn (`scripts/patch_vhdx_4kn.py`), mounted
+     on Windows, formatted NTFS (4096 sectors), `wimlib-imagex apply`,
+   - payload extracted straight from the VHDX BAT (`scripts/extract_vhdx_payload.py`),
+   - devauth patch re-applied, verifier round = 27/27 PASS.
+   - `Mount-DiskImage` needs an elevated shell (UAC).
+7. New win image flashed to `win`; boot result pending.
+8. Next boot got past the 0xED (Windows spinner ran), then setup showed
+   **"Windows setup could not configure Windows to run on this computer's
+   hardware"** during specialize. Leading theory: the uke drivers are
+   test-signed but `testsigning` is only set *during* specialize (unattend), so
+   it applies on the NEXT boot while PnP tries to start them on THIS one.
+   Planned fix: set `testsigning on` (and `nointegritychecks on`) in the ESP
+   BCD offline before booting: extract BCD with `mtype -i esp.img
+   ::/EFI/Microsoft/Boot/BCD`, `bcdedit /store BCD.bak /set {default} ...`,
+   write back with `mcopy -o`, reflash esp. `BCD.bak` is already extracted in the
+   kit dir. Also consider LabConfig bypasses in the offline registry if it is a
+   Win11 hardware check instead.
+   Exact next steps: press OK on the popup -> if it loops, go back to fastboot
+   and reflash esp with the testsigning BCD, then retry boot.
+
+`windows/flash-all.py` was hardened in the process: `--win-sha256` (accepts the
+patched image hash), per-command fastboot timeouts with retries for read-only
+commands, and tolerance for the benign AVB-probe `FAILED` lines on `partition:0`
+writes. `.github/workflows/build-win-img.yml` now builds the NTFS on a 4Kn VHDX.
+
 ## QUICK-START if the device is connected
 
 - fastboot connected: `python windows/flash-all.py --kit .` (asks before writing;

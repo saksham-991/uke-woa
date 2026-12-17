@@ -37,8 +37,11 @@
     "win_img_raw": {
       "sha256": "7a56b78dd2bc9ff992018d15d205e20b7d6e7b55fb7d61dabe238968a13a072c",
       "size": 31137464320,
-      "location": "file hoster (see win.img.download)"
+      "location": "file hoster (see win.img.download)",
+      "note": "512-byte-sector NTFS -- UNBOOTABLE on the 4Kn UFS (0xED); superseded by win_img_4kn"
     },
+    "win_img_patched_512ntfs": {"sha256": "91ce866bf1917fd71efee33882b6d22bdb126784b796a8e1ea6221a68525c5f7", "note": "devauth patch applied, 512-sector NTFS"},
+    "win_img_4kn": {"sha256": "e52474dbca5bb390ef56683e7ed25caa1166cca7d2931c0a8200cdbd4bf0276d", "size": 31240220672, "note": "4096-byte-sector NTFS rebuilt via wimlib capture/apply on a 4Kn VHDX; devauth patched; verify round 27/27 PASS"}
     "win_img_7z_001": {"sha256": "352ac4edd32da14e67a38fa6af8592e10716575eca42cdaf1d322ec9ee33caaf", "size": 3984588800},
     "win_img_7z_002": {"sha256": "6ca4b3a5f66c862bd62be0f139228f88ff4541e55fb67d5326897296a43b6db8", "size": 2916813831},
     "esp_img": {"sha256": "94cfdcbaf60c96e1387bde97e45229c1d150bded055a2a11410f9337b7e08509", "size": 536870912},
@@ -60,20 +63,22 @@
       "slot-B stock boot backup verified (ANDROID!, 96 MiB) and RESTORE copies match"
     ],
     "not_verified": [
-      "hardware boot of UEFI/Windows",
+      "hardware boot of Windows (first attempt BSOD 0xED from 512-sector NTFS; 4Kn image re-flashed, result pending)",
       "fastboot --set-active=b (UNVERIFIED IN REPO)",
       "flash_device.py finish('dual') slot logic (not published upstream)"
     ]
   },
   "open_blockers": [
-    "B1 hardware flash+boot not attempted",
+    "B1 Windows hardware boot: GPT/esp/win/boot_a flashed; 0xED root-caused to 512-sector NTFS; 4Kn image rebuilt+reflashed; boot pending",
     "B2 slot finishing not in upstream repo",
     "B3 Xhci absent from built FD",
-    "B4 GPU UMD DLLs not in payload",
-    "B5 win.img archive predates devauth staging fix (apply WIN-IMG-PATCH)",
+    "B4 GPU UMD DLLs not in payload (KMD is; install UMD after boot for acceleration)",
+    "B5 win.img archive predates devauth staging fix (apply WIN-IMG-PATCH) -- applied in the 4Kn rebuild",
     "B6 pogo keyboard MCU firmware not staged",
     "B7 BCD device element provenance unverified",
     "B8 QEMU cannot fully run the FD (address space)",
-    "B9 uke_ufs INF default window is a superset of upstream's documented window"
+    "B9 uke_ufs INF default window is a superset of upstream's documented window",
+    "B11 CI built 512-sector NTFS for a 4Kn device -- workflow updated, CI run pending",
+    "B12 fastboot 37.x incompatible with this ABL -- use platform-tools 34.0.5"
   ]
 }
