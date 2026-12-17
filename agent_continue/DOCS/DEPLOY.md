@@ -36,6 +36,14 @@ the host test and the INF defaults (the upstream values were the 256 GB
     fastboot -S 256M flash win win.img    # flash.py:396
     fastboot flash boot_b boot-uke-bootb.img  # flash.py:400
 
+The one-shot script `windows/flash-all.py` (launcher: `flash-all.cmd`) wraps the
+whole sequence -- GPT rewrite (`fastboot flash partition:0`, the Xiaomi/Qualcomm
+convention; LUN 0 = sda read from /sys), metadata/userdata erase, the three
+flashes above and the slot switch -- behind 4 rounds of checks (file hashes,
+GPT structure, fastboot state, post-flash sizes). Tested with a mock fastboot:
+`agent_continue/LOGS/flash-all-mock-test.log`. `flash-windows.sh` remains the
+minimal 3-command path for an already-repartitioned tablet.
+
 Then switch slot A->B from Android (KSU module `ksu-uke-boot-windows`) and
 boot. `flash-windows.sh` automates the three commands.
 
