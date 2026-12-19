@@ -10,7 +10,7 @@ on:
       rom_redirect:
         description: "XMFirmwareUpdater /go/ redirect for the recovery ROM"
         type: string
-        default: "http://xmfirmwareupdater.com/go/r95512-8vEd8kMFYz/"
+        default: "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS3.0.305.0.WOZMIXM/uke_global-ota_full-OS3.0.305.0.WOZMIXM-user-16.0-a69c0adc34.zip"
 
 permissions:
   contents: read
