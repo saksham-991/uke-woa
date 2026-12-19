@@ -125,7 +125,7 @@ jobs:
                    'adreno740_ogl.dll','freedreno_icd.aarch64.json',
                    'adreno740_d3d11umd_x86.dll','adreno740_d3d12umd_x86.dll',
                    'vulkan_freedreno_x86.dll','adreno740_ogl_x86.dll','freedreno_icd.x86.json')
-          foreach ($n in $umd) { [IO.File]::WriteAllBytes((Join-Path $pkg $n), @()) }
+          foreach ($n in $umd) { [IO.File]::WriteAllBytes((Join-Path $pkg $n), [byte[]](0x4D)) }
           $kitBin = @("${env:ProgramFiles(x86)}\Windows Kits\10", "$env:RUNNER_TEMP\uke-wdk")
           # WDK ships Inf2Cat under bin\<ver>\x86, not x64 -- accept any architecture.
           $inf2cat = Get-ChildItem $kitBin -Recurse -Filter inf2cat.exe -ErrorAction SilentlyContinue |
