@@ -44,36 +44,37 @@ jobs:
       - name: Dump partitions
         run: |
           set -euo pipefail
-          ./payload-dumper-go -p odm,vendor,system_ext,product,system,vendor_boot,boot -o dumped payload.bin
+          ./payload-dumper-go -p odm,vendor,system_ext,product,system -o dumped payload.bin
           ls -l dumped
 
       - name: Search for Nanosic firmware
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq android-sdk-libsparse-utils e2fsprogs
+          sudo apt-get install -y -qq android-sdk-libsparse-utils e2fsprogs erofs-utils
           mkdir -p found fsdump
           for img in dumped/*.img; do
             base=$(basename "$img" .img)
             echo "== $base ($(stat -c %s "$img") bytes) =="
-            if file "$img" | grep -qi 'android bootimg'; then
-              echo "-- boot image strings --"
-              strings -n 6 "$img" | grep -iE 'nanosic|wn8030|8030|mcu|kbd|keyboard' | head -40 || true
-              continue
-            fi
             if file "$img" | grep -qi sparse; then simg2img "$img" "$base.raw"; else cp "$img" "$base.raw"; fi
             mkdir -p "fsdump/$base"
-            debugfs -R "rdump / ./fsdump/$base" "$base.raw" 2>&1 | tail -3 || true
+            if file "$base.raw" | grep -qi erofs; then
+              echo "-- erofs extract --"
+              fsck.erofs --extract="fsdump/$base" "$base.raw" 2>&1 | tail -3 || true
+            else
+              echo "-- ext4 rdump --"
+              debugfs -R "rdump / ./fsdump/$base" "$base.raw" 2>&1 | tail -3 || true
+            fi
             echo "files dumped: $(find "fsdump/$base" -type f | wc -l)"
             rm -f "$base.raw"
           done
           echo "== name matches =="
-          find fsdump -type f \( -iname '*nanosic*' -o -iname '*8030*' -o -iname '*mcu*' -o -iname '*kbd*' -o -iname '*keyboard*' \) -print | head -60
+          find fsdump -type f \( -iname '*nanosic*' -o -iname '*8030*' -o -iname '*mcu*' -o -iname '*kbd*' -o -iname '*keyboard*' \) -print | head -80
           echo "== content greps (nanosic / wn8030) =="
           grep -ril 'nanosic' fsdump 2>/dev/null | head -40 || true
           grep -ril 'wn8030' fsdump 2>/dev/null | head -40 || true
-          echo "== firmware .bin listing =="
-          find fsdump -type f -ipath '*firmware*' \( -iname '*.bin' -o -iname '*.mbn' -o -iname '*.fw' \) -print | head -120
+          echo "== firmware dir listing =="
+          find fsdump -type f -ipath '*firmware*' | head -200
           find fsdump -type f \( -iname '*nanosic*' -o -iname '*8030*' -o -iname '*mcu*' \) -exec cp --parents {} found/ \;
           for f in $(grep -ril 'nanosic' fsdump 2>/dev/null || true); do cp --parents "$f" found/; done
           echo "== found =="
