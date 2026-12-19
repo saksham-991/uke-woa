@@ -10,6 +10,11 @@ All items below were installed on the live system without a reboot.
 | Audio | `ROOT\UKEAUDIO0` / `uke_audio` | 1.0.0.72 | root device created via SetupAPI (no `devgen` on device); package installed; Speakers + Microphone endpoints appear | user: all speakers tested OK |
 | Touch | `ACPI\UKET0001` / `uke_touch_hid` | 1.0.0.24 | driver package from CI installed on the ACPI device; VHF touch-screen child | user: works |
 | Rear camera | `ACPI\UKEC0001` / `uke_camera` | 2.0.0.16 | driver package from CI installed on the ACPI device | user: 100% works |
+| Pogo keyboard + touchpad | `ACPI\UKEK0001` / `uke_kbd` | 1.0.0.34 | `uke_nanosic_fw.bin` placed in `System32\drivers` (extracted from the stock ROM `odm/firmware/MCU_Upgrade.bin`, sha256 `B17FA938...A7C4`, NOT committed), device removed + rescanned to clear a stale pending-reboot flag, `uke_qtee` running for MiAuth | user: fully works |
+
+Keyboard backlight: standard HID keyboard-backlight usage (`0x0C/0x07`) --
+Win+Ctrl+Up/Down hotkey or Settings > Dynamic Lighting. Level is logged in
+`Services\uke_kbd\Parameters\BacklightLevel` (`BacklightHostControlled=1`).
 
 ## Notes
 
