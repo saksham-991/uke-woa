@@ -1,5 +1,5 @@
-# Upload the driver-build tools (Inf2Cat, signtool) from the hosted runner so
-# the tablet can catalog/sign small driver packages locally without a full SDK.
+# Upload driver tools + x86 debugging tools from the hosted runner so the
+# tablet can analyze kernel minidumps locally (x86 cdb runs under ARM64).
 name: Fetch driver tools
 
 on:
@@ -15,23 +15,29 @@ jobs:
       - name: Locate tools
         shell: pwsh
         run: |
-          $roots = @("${env:ProgramFiles(x86)}\Windows Kits\10", "$env:RUNNER_TEMP\uke-wdk")
-          $found = @()
-          foreach ($r in $roots) {
-            if (Test-Path $r) {
-              $found += Get-ChildItem $r -Recurse -Include inf2cat.exe,signtool.exe,makecat.exe -File -ErrorAction SilentlyContinue
+          $ErrorActionPreference = 'SilentlyContinue'
+          New-Item -ItemType Directory -Force -Path tools | Out-Null
+          $dbgRoots = @(
+            "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x86",
+            "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\arm64"
+          )
+          foreach ($d in $dbgRoots) {
+            if (-not (Test-Path $d)) { continue }
+            $name = Split-Path $d -Leaf
+            $dst = Join-Path 'tools' "dbg-$name"
+            New-Item -ItemType Directory -Force -Path $dst | Out-Null
+            Copy-Item "$d\cdb.exe" $dst -Force
+            Copy-Item "$d\kd.exe" $dst -Force
+            Get-ChildItem $d -Filter *.dll -File | Copy-Item -Destination $dst -Force
+            foreach ($w in @('winext', 'winxp', 'winexts')) {
+              if (Test-Path "$d\$w") {
+                New-Item -ItemType Directory -Force -Path (Join-Path $dst $w) | Out-Null
+                Get-ChildItem "$d\$w" -File | Where-Object { $_.Extension -in '.dll', '.exe' } | Copy-Item -Destination (Join-Path $dst $w) -Force
+              }
             }
           }
-          $found | ForEach-Object { $_.FullName }
-          New-Item -ItemType Directory -Force -Path tools | Out-Null
-          foreach ($f in $found) {
-            $sub = Join-Path 'tools' $f.Directory.Name
-            New-Item -ItemType Directory -Force -Path $sub | Out-Null
-            Copy-Item $f.FullName $sub -Force
-            # copy sibling DLLs the tool may need
-            Get-ChildItem $f.Directory -Filter *.dll -ErrorAction SilentlyContinue | Copy-Item -Destination $sub -Force
-          }
-          Get-ChildItem tools -Recurse -File | ForEach-Object { '{0} {1}' -f $_.Length, $_.FullName }
+          Get-ChildItem tools -Recurse -File | Measure-Object -Property Length -Sum | ForEach-Object { "total: $($_.Count) files, $([math]::Round($_.Sum/1MB,1)) MB" }
+          Get-ChildItem tools -Recurse -Filter cdb.exe | ForEach-Object { $_.FullName }
       - name: Upload tools
         uses: actions/upload-artifact@v4
         with:
