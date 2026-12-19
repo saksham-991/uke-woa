@@ -7,7 +7,7 @@ ends at LBA 30709754, so UkeUfsWriteWindowValid() can never succeed and the
 driver falls back to ReadOnlyMode=1 (Windows cannot write to C:).
 
 The replacement window is win.start..last-usable-LBA produced by upstream's own
-flash_gpt.py split(gib=52) on this device's real GPT: 17213184..30709754.
+flash_gpt.py split(gib=52) on this device's real GPT: 17078016..30709754.
 Rationale for starting at win.start (not esp.start): upstream
 docs/architecture.md:50 states "The driver restricts writes to the Windows
 partition; GPT, ESP, boot, and vendor partitions are outside its write window."
@@ -25,7 +25,7 @@ from pathlib import Path
 
 FIRST_OLD = "#define UFS_UKE_WINDOWS_FIRST    32455424ull"
 LAST_OLD = "#define UFS_UKE_WINDOWS_LAST     61949946ull"
-FIRST_NEW = "#define UFS_UKE_WINDOWS_FIRST    17213184ull"
+FIRST_NEW = "#define UFS_UKE_WINDOWS_FIRST    17078016ull"
 LAST_NEW = "#define UFS_UKE_WINDOWS_LAST     30709754ull"
 
 

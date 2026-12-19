@@ -1,0 +1,83 @@
+# QEMU boot of the Windows-on-uke test disk on a NATIVE ARM64 runner.
+# Public repo -> free Actions minutes. No KVM on hosted runners, but
+# ARM64-on-ARM64 TCG is much faster than cross-ISA TCG on x86.
+#
+# The disk is delivered as split qcow2 volumes on a GitHub release:
+#   woa-disk.qcow2.part001 ... (2 GB each), rejoined with cat.
+name: qemu-boot-woa
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag holding woa-disk.qcow2.part* assets"
+        required: true
+      timeout_min:
+        description: "Boot window in minutes"
+        required: false
+        default: "60"
+
+jobs:
+  boot:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+          df -h /
+
+      - name: Install QEMU + EDK2 firmware
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-efi-aarch64
+
+      - name: Download and rejoin disk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work && cd work
+          gh release download "${{ inputs.release_tag }}" -R "${{ github.repository }}" -p "woa-disk.qcow2.part*"
+          ls -l
+          cat woa-disk.qcow2.part* > woa-disk.qcow2
+          ls -l woa-disk.qcow2
+          df -h /
+
+      - name: Boot Windows in QEMU (headless)
+        timeout-minutes: ${{ fromJSON(inputs.timeout_min) }}
+        run: |
+          cd work
+          cp /usr/share/AAVMF/AAVMF_VARS.fd vars.fd
+          python3 - <<'PY' &
+          import socket, json, time, os
+          # screenshot loop: dump the framebuffer every 60 s to ppm files
+          time.sleep(30)
+          for n in range(120):
+              try:
+                  s = socket.create_connection(("127.0.0.1", 4444), timeout=10); f = s.makefile("rw")
+                  f.readline(); f.write('{"execute":"qmp_capabilities"}\n'); f.flush(); f.readline()
+                  f.write(json.dumps({"execute":"screendump","arguments":{"filename":f"frame{n:03d}.ppm"}})+"\n"); f.flush(); f.readline(); s.close()
+              except Exception as e:
+                  pass
+              time.sleep(60)
+          PY
+          timeout --signal=KILL $(( ${{ fromJSON(inputs.timeout_min) }} * 60 )) \
+            qemu-system-aarch64 \
+              -M virt,gic-version=3 -accel tcg,thread=multi -cpu max -smp 4 -m 3072 \
+              -drive if=pflash,format=raw,readonly=on,file=/usr/share/AAVMF/AAVMF_CODE.fd \
+              -drive if=pflash,format=qcow2,file=vars.fd \
+              -drive if=none,id=hd,format=qcow2,file=woa-disk.qcow2 \
+              -device nvme,serial=uke12345,drive=hd,logical_block_size=4096,physical_block_size=4096 \
+              -display none -device ramfb -device qemu-xhci -device usb-kbd -device usb-tablet \
+              -monitor none -nic none \
+              -serial file:serial.log \
+              -qmp tcp:127.0.0.1:4444,server=on,wait=off || true
+          echo "=== serial tail ==="; tail -40 serial.log || true
+
+      - name: Upload logs + frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-output
+          path: |
+            work/serial.log
+            work/frame*.ppm
