@@ -1,0 +1,41 @@
+# Upload the driver-build tools (Inf2Cat, signtool) from the hosted runner so
+# the tablet can catalog/sign small driver packages locally without a full SDK.
+name: Fetch driver tools
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tools:
+    runs-on: windows-latest
+    steps:
+      - name: Locate tools
+        shell: pwsh
+        run: |
+          $roots = @("${env:ProgramFiles(x86)}\Windows Kits\10", "$env:RUNNER_TEMP\uke-wdk")
+          $found = @()
+          foreach ($r in $roots) {
+            if (Test-Path $r) {
+              $found += Get-ChildItem $r -Recurse -Include inf2cat.exe,signtool.exe,makecat.exe -File -ErrorAction SilentlyContinue
+            }
+          }
+          $found | ForEach-Object { $_.FullName }
+          New-Item -ItemType Directory -Force -Path tools | Out-Null
+          foreach ($f in $found) {
+            $sub = Join-Path 'tools' $f.Directory.Name
+            New-Item -ItemType Directory -Force -Path $sub | Out-Null
+            Copy-Item $f.FullName $sub -Force
+            # copy sibling DLLs the tool may need
+            Get-ChildItem $f.Directory -Filter *.dll -ErrorAction SilentlyContinue | Copy-Item -Destination $sub -Force
+          }
+          Get-ChildItem tools -Recurse -File | ForEach-Object { '{0} {1}' -f $_.Length, $_.FullName }
+      - name: Upload tools
+        uses: actions/upload-artifact@v4
+        with:
+          name: driver-tools
+          path: tools
+          retention-days: 14
+          if-no-files-found: error
