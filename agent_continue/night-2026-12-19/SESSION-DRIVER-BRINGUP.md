@@ -15,6 +15,8 @@ was performed; nothing boot-critical was modified.
 | Camera | `ACPI\UKEC0001` | code 28 | `uke_camera` 2.0.0.16 | PnP OK |
 | Audio | `ROOT\UKEAUDIO0` | no device | `uke_audio` 1.0.0.72 running, Speakers + Microphone endpoints | user tested speakers, fully working |
 | QTEE transport | `ROOT\UKE_QTEE` | no device, service stopped | `uke_qtee` 1.0.0.6 running | sc query RUNNING |
+| GPU / display KMD | `ACPI\QCOM0732` | code 28, no display adapter at all | `Adreno732` 2.18.4.3 started, "Adreno 732" Display class, 3200x2136 | Win32_VideoController OK, Monitor `DISPLAY\XMI6700` OK, no dxg errors |
+| Bluetooth | `ACPI\UKEB0002` | code 28 | user reports working | PnP still shows code 28; uke_bt has no catalog (upstream skips Inf2Cat without firmware blobs) |
 
 ## Root-device creation without devgen
 
