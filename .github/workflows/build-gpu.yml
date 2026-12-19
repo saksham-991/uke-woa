@@ -131,7 +131,7 @@ jobs:
           $inf2cat = Get-ChildItem $kitBin -Recurse -Filter inf2cat.exe -ErrorAction SilentlyContinue |
             Select-Object -First 1
           if (-not $inf2cat) { throw 'inf2cat.exe not found' }
-          & $inf2cat.FullName "/driver:$pkg" /os:10_0_ARM64 /verbose
+          & $inf2cat.FullName "/driver:$pkg" /os:10_VB_ARM64 /verbose
           if ($LASTEXITCODE -ne 0) { throw 'Inf2Cat failed' }
           $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=uke-woa-test' `
             -KeyUsage DigitalSignature -FriendlyName 'uke-woa ephemeral test signer' `
