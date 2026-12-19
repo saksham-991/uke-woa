@@ -104,9 +104,16 @@ jobs:
           $pkgDir = Join-Path $artDir 'packages'
           New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
           $files = Get-ChildItem -Path 'uke-woa\drivers' -Recurse -File |
-            Where-Object { $_.FullName -match '\\out\\pkg\\' }
-          if (-not $files) { throw 'no driver packages found under drivers/*/out/pkg' }
-          foreach ($f in $files) { Copy-Item $f.FullName -Destination $pkgDir -Force }
+            Where-Object {
+              $_.FullName -match '\\out\\' -and
+              $_.Extension -in '.inf', '.sys', '.cat' -and
+              $_.FullName -match '\\(pkg|pkg-|unsigned-)'
+            }
+          if (-not $files) { throw 'no driver packages found under drivers/*/out' }
+          foreach ($f in $files) {
+            $dest = Join-Path $pkgDir $f.Name
+            if (-not (Test-Path $dest)) { Copy-Item $f.FullName -Destination $dest -Force }
+          }
           Copy-Item (Join-Path $artDir 'build-report.json') $pkgDir -Force
           $sums = Get-ChildItem $pkgDir -File | Sort-Object Name | ForEach-Object {
             '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
