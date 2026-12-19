@@ -1,0 +1,83 @@
+# Extract the Nanosic WN8030 MCU firmware (uke_nanosic_fw.bin) from the
+# official Xiaomi Pad 7 (uke) recovery ROM on a hosted runner.
+# Everything heavy runs in CI; only the small firmware blob is uploaded as an
+# artifact. No device firmware is committed to this repository.
+name: Extract Nanosic MCU firmware from stock ROM
+
+on:
+  workflow_dispatch:
+    inputs:
+      rom_redirect:
+        description: "XMFirmwareUpdater /go/ redirect for the recovery ROM"
+        type: string
+        default: "http://xmfirmwareupdater.com/go/r95512-8vEd8kMFYz/"
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    name: Download ROM and extract Nanosic firmware
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Resolve ROM URL
+        run: |
+          set -euo pipefail
+          url=$(curl -sIL -o /dev/null -w '%{url_effective}' "${{ inputs.rom_redirect }}")
+          echo "ROM_URL=$url" >> "$GITHUB_ENV"
+          echo "resolved: $url"
+
+      - name: Download recovery ROM
+        run: |
+          set -euo pipefail
+          curl -L --retry 3 --retry-delay 5 -o rom.zip "$ROM_URL"
+          ls -l rom.zip
+
+      - name: Extract payload
+        run: |
+          set -euo pipefail
+          unzip -o rom.zip payload.bin payload_properties.txt
+          ls -l payload.bin
+
+      - name: Fetch payload-dumper-go
+        run: |
+          set -euo pipefail
+          url=$(curl -s https://api.github.com/repos/ssut/payload-dumper-go/releases/latest | grep -o 'https://[^"]*linux_amd64.tar.gz' | head -1)
+          echo "dumper: $url"
+          curl -sL -o pdg.tar.gz "$url"
+          tar -xzf pdg.tar.gz
+
+      - name: Dump odm and vendor partitions
+        run: |
+          set -euo pipefail
+          ./payload-dumper-go -p odm,vendor -o dumped payload.bin
+          ls -l dumped
+
+      - name: Search for Nanosic firmware
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq android-sdk-libsparse-utils e2fsprogs
+          mkdir -p found fsdump
+          for img in dumped/*.img; do
+            base=$(basename "$img" .img)
+            if file "$img" | grep -qi sparse; then simg2img "$img" "$base.raw"; else cp "$img" "$base.raw"; fi
+            rm -rf fsdump && mkdir -p fsdump
+            echo "== dumping $base =="
+            debugfs -R "rdump / ./fsdump" "$base.raw" 2>/dev/null || true
+            find fsdump -type f \( -iname '*nanosic*' -o -iname '*mcu*' -o -iname '*kbd*' -o -iname '*keyboard*' \) -print
+          done
+          find fsdump -type f \( -iname '*nanosic*' -o -iname '*mcu*' -o -iname '*kbd*' -o -iname '*keyboard*' \) -exec cp --parents {} found/ \;
+          echo "== candidate firmware blobs by size (40-300 KB) =="
+          find fsdump -type f -size +40k -size -300k \( -iname '*.bin' -o -iname '*.fw' \) -exec ls -l {} \; | head -40
+          find fsdump -type f -size +40k -size -300k \( -iname '*.bin' -o -iname '*.fw' \) -exec cp --parents {} found/ \;
+          ls -lR found | head -60
+
+      - name: Upload firmware candidates
+        uses: actions/upload-artifact@v4
+        with:
+          name: nanosic-fw-candidates
+          path: found
+          retention-days: 30
+          if-no-files-found: error
