@@ -1,0 +1,43 @@
+# CONFIRMED WORKING on hardware -- 2026-12-19
+
+User-confirmed on the Xiaomi Pad 7 (uke, SM7675) running Windows 11 ARM64.
+All items below were installed on the live system without a reboot.
+
+| Subsystem | Device / service | Driver version | How it was made to work | Confirmed |
+|---|---|---|---|---|
+| Battery | `UKE\SPMI_BATTERY` / `uke_battery` | 1.0.0.27 | driver package from the CI build installed on the existing SPMI device | user: works |
+| Wi-Fi | `ACPI\UKEW6750` / `uke_wpss` | kit version | firmware staged where `uke_wpss.sys` opens it (`...\drivers\` and `...\drivers\uke_wpss\`) | user: works |
+| Audio | `ROOT\UKEAUDIO0` / `uke_audio` | 1.0.0.72 | root device created via SetupAPI (no `devgen` on device); package installed; Speakers + Microphone endpoints appear | user: all speakers tested OK |
+| Touch | `ACPI\UKET0001` / `uke_touch_hid` | 1.0.0.24 | driver package from CI installed on the ACPI device; VHF touch-screen child | user: works |
+| Rear camera | `ACPI\UKEC0001` / `uke_camera` | 2.0.0.16 | driver package from CI installed on the ACPI device | user: 100% works |
+
+## Notes
+
+- The driver packages were built by `.github/workflows/build-drivers.yml`
+  from `MuxYang/uke-woa-repository@cb99120`. The collection step previously
+  dropped packages built into versioned `out/<ver>/pkg` directories (pen,
+  touch, ADSP, audio, battery, camera, sensors); the fix is on `main`.
+- Test signing: ephemeral `CN=uke-woa-test` certificate imported into
+  `ROOT` + `TrustedPublisher`; `testsigning` and `nointegritychecks` are on
+  in the ESP BCD.
+- Root-enumerated devices (`ROOT\UKE_QTEE`, `ROOT\UKEAUDIO0`) were created
+  with `scripts/root-device-install.ps1` (SetupAPI `DIF_REGISTERDEVICE` +
+  `UpdateDriverForPlugAndPlayDevices`), the documented-API equivalent of
+  `devcon install`. `pnputil` on this build has no device-creation verb.
+- No firmware blob is stored in this repository. Device firmware files
+  (ADSP, WPSS, QTEE/devauth, Nanosic MCU, Novatek panel) come from the
+  user's own device or stock ROM; see `docs/firmware.md` upstream.
+
+## Not yet working
+
+- Pogo keyboard/touchpad: MCU is in ROM bootloader (BootId 0xC8) and needs
+  `uke_nanosic_fw.bin` in `%SystemRoot%\System32\drivers\`. The file is
+  extracted from the stock ROM by
+  `.github/workflows/extract-nanosic-fw.yml`. No reboot is needed once the
+  file is placed: the driver re-reads it at every D0 entry.
+- GPU: KMD installs and starts (`Adreno732` 2.18.4.3, Display class), but the
+  user-mode DLLs are not publicly available, so D3D falls back to software.
+  A black-screen incident was recovered via Safe Mode; do not reinstall the
+  display driver without the user's explicit permission.
+- Bluetooth (`ACPI\UKEB0002`): no catalog in the upstream package; firmware
+  `msbtfw12.mbn`/`msnv12.bin` are staged.
