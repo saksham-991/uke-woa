@@ -110,14 +110,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem out -File | ForEach-Object { '{0}  {1} bytes' -f $_.Name, $_.Length }
 
-      - name: Upload GPU driver artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: uke-gpu-adreno732
-          path: ${{ runner.temp }}\gpu-pkg
-          retention-days: 90
-          if-no-files-found: error
-
       - name: Package, catalog and test-sign GPU driver
         shell: pwsh
         run: |
@@ -153,6 +145,14 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "signtool failed on $($f.Name)" }
           }
           Write-Host "GPU package ready"
+      - name: Upload GPU driver artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: uke-gpu-adreno732
+          path: ${{ runner.temp }}\gpu-pkg
+          retention-days: 90
+          if-no-files-found: error
+
       - name: Annotate failure
         if: failure()
         run: echo "::error title=GPU KMD build failed::Check the toolchain-layout diagnostics step; the script throws with the exact missing path (WDK headers / armasm64 / VS ARM64 component)."
