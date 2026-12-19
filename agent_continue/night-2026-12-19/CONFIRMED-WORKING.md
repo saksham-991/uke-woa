@@ -40,17 +40,20 @@ Win+Ctrl+Up/Down hotkey or Settings > Dynamic Lighting. Level is logged in
   extracted from the stock ROM by
   `.github/workflows/extract-nanosic-fw.yml`. No reboot is needed once the
   file is placed: the driver re-reads it at every D0 entry.
-- GPU: KMD installs and starts (`Adreno732` 2.18.4.3, Display class), but the
-  user-mode DLLs are not publicly available, so D3D falls back to software.
-  A black-screen incident was recovered via Safe Mode; do not reinstall the
-  display driver without the user's explicit permission.
-- Bluetooth (`ACPI\UKEB0002`): driver was bound manually (service + device
-  Service value) but caused repeated `0x7E` SYSTEM_THREAD_EXCEPTION_NOT_HANDLED
-  bugchecks (same fault offset `...786fc` at two KASLR bases, uke_bt.sys landed
-  21:15, crashes at 21:30/21:31). The device and service are now DISABLED
-  (`pnputil /disable-device`, `start= disabled`) until the driver is fixed.
-  The upstream package has no catalog; firmware `msbtfw12.mbn`/`msnv12.bin`
-  are staged.
+- GPU: DEAD END for now. Even the KMD ALONE (no UMD at all, placeholders removed)
+  black-screens the tablet: `Adreno732` 2.18.4.10 started OK (3200x2136) but the
+  display never came back after the driver was stopped, and the device had to be
+  rebooted. The kernel driver itself is broken on this hardware, not just the
+  user-mode DLLs. The GPU package was deleted and `UkeGpuGuard` (startup task)
+  disables `ACPI\QCOM0732` at every boot. Never reinstall without a recovery plan.
+- Bluetooth (`ACPI\UKEB0002`): REMOVED. `uke_bt` 1.0.0.28 and the newest
+  upstream 1.0.0.29 both bugcheck `0x7E` (SYSTEM_THREAD_EXCEPTION_NOT_HANDLED,
+  c0000005) with the identical fault offset `...786fc`. cdb `kb` on the dumps
+  shows the fault in `nt!KeSynchronizeExecution+0x1c`, called from
+  `Wdf01000!FxInterrupt::Synchronize`, called from `uke_bt+0x6210` - a bad
+  interrupt context passed to `WdfInterruptSynchronize`. The service was
+  deleted, the package removed and `UkeBtGuard` disables the device at every
+  boot. Needs an upstream source fix.
 
 ## Bootloop safety (verified 2026-12-19)
 
