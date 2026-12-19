@@ -7,8 +7,8 @@ name: Extract Nanosic MCU firmware from stock ROM
 on:
   workflow_dispatch:
     inputs:
-      rom_redirect:
-        description: "XMFirmwareUpdater /go/ redirect for the recovery ROM"
+      rom_url:
+        description: "Direct URL of the recovery ROM zip"
         type: string
         default: "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS3.0.305.0.WOZMIXM/uke_global-ota_full-OS3.0.305.0.WOZMIXM-user-16.0-a69c0adc34.zip"
 
@@ -21,17 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
-      - name: Resolve ROM URL
-        run: |
-          set -euo pipefail
-          url=$(curl -sIL -o /dev/null -w '%{url_effective}' "${{ inputs.rom_redirect }}")
-          echo "ROM_URL=$url" >> "$GITHUB_ENV"
-          echo "resolved: $url"
-
       - name: Download recovery ROM
         run: |
           set -euo pipefail
-          curl -L --retry 3 --retry-delay 5 -o rom.zip "$ROM_URL"
+          curl -L --retry 3 --retry-delay 5 -o rom.zip "${{ inputs.rom_url }}"
           ls -l rom.zip
 
       - name: Extract payload
@@ -48,10 +41,10 @@ jobs:
           curl -sL -o pdg.tar.gz "$url"
           tar -xzf pdg.tar.gz
 
-      - name: Dump odm and vendor partitions
+      - name: Dump partitions
         run: |
           set -euo pipefail
-          ./payload-dumper-go -p odm,vendor -o dumped payload.bin
+          ./payload-dumper-go -p odm,vendor,system_ext,product -o dumped payload.bin
           ls -l dumped
 
       - name: Search for Nanosic firmware
@@ -63,16 +56,26 @@ jobs:
           for img in dumped/*.img; do
             base=$(basename "$img" .img)
             if file "$img" | grep -qi sparse; then simg2img "$img" "$base.raw"; else cp "$img" "$base.raw"; fi
-            rm -rf fsdump && mkdir -p fsdump
-            echo "== dumping $base =="
-            debugfs -R "rdump / ./fsdump" "$base.raw" 2>/dev/null || true
-            find fsdump -type f \( -iname '*nanosic*' -o -iname '*mcu*' -o -iname '*kbd*' -o -iname '*keyboard*' \) -print
+            echo "== $base: root listing =="
+            debugfs -R 'ls -l /' "$base.raw" 2>&1 | head -30 || true
+            mkdir -p "fsdump/$base"
+            echo "== $base: rdump =="
+            debugfs -R "rdump / ./fsdump/$base" "$base.raw" 2>&1 | tail -5 || true
+            echo "files dumped: $(find "fsdump/$base" -type f | wc -l)"
           done
-          find fsdump -type f \( -iname '*nanosic*' -o -iname '*mcu*' -o -iname '*kbd*' -o -iname '*keyboard*' \) -exec cp --parents {} found/ \;
-          echo "== candidate firmware blobs by size (40-300 KB) =="
-          find fsdump -type f -size +40k -size -300k \( -iname '*.bin' -o -iname '*.fw' \) -exec ls -l {} \; | head -40
-          find fsdump -type f -size +40k -size -300k \( -iname '*.bin' -o -iname '*.fw' \) -exec cp --parents {} found/ \;
-          ls -lR found | head -60
+          echo "== name matches =="
+          find fsdump -type f \( -iname '*nanosic*' -o -iname '*8030*' -o -iname '*mcu*' -o -iname '*kbd*' -o -iname '*keyboard*' \) -print | head -60
+          echo "== content greps (nanosic / wn8030) =="
+          grep -ril 'nanosic' fsdump 2>/dev/null | head -40 || true
+          grep -ril 'wn8030' fsdump 2>/dev/null | head -40 || true
+          echo "== firmware-dir .bin listing =="
+          find fsdump -type f -ipath '*firmware*' \( -iname '*.bin' -o -iname '*.mbn' -o -iname '*.fw' \) -print | head -80
+          # collect candidates
+          find fsdump -type f \( -iname '*nanosic*' -o -iname '*8030*' -o -iname '*mcu*' -o -iname '*kbd*' \) -exec cp --parents {} found/ \;
+          for f in $(grep -ril 'nanosic' fsdump 2>/dev/null || true); do cp --parents "$f" found/; done
+          find fsdump -type f -ipath '*firmware*' -size +20k -size -400k \( -iname '*.bin' -o -iname '*.mbn' -o -iname '*.fw' \) -exec cp --parents {} found/ \;
+          echo "== found =="
+          find found -type f -exec ls -l {} \; | head -80
 
       - name: Upload firmware candidates
         uses: actions/upload-artifact@v4
@@ -80,4 +83,4 @@ jobs:
           name: nanosic-fw-candidates
           path: found
           retention-days: 30
-          if-no-files-found: error
+          if-no-files-found: warn
