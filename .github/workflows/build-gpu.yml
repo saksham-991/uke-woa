@@ -114,10 +114,45 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: uke-gpu-adreno732
-          path: adreno732/out
+          path: ${{ runner.temp }}\gpu-pkg
           retention-days: 90
           if-no-files-found: error
 
+      - name: Package, catalog and test-sign GPU driver
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pkg = Join-Path $env:RUNNER_TEMP 'gpu-pkg'
+          New-Item -ItemType Directory -Force -Path $pkg | Out-Null
+          Copy-Item adreno732\Adreno732.inf $pkg -Force
+          Copy-Item adreno732\out\Adreno732.sys $pkg -Force
+          # UMD DLLs are not distributed by the KMD repo. Place empty placeholders
+          # so Inf2Cat can hash every file named in SourceDisksFiles. WDDM will fall
+          # back to software rendering until the real SharkyWoA UMD stack is installed.
+          $umd = @('adreno740_d3d11umd.dll','adreno740_d3d12umd.dll','vulkan_freedreno.dll',
+                   'adreno740_ogl.dll','freedreno_icd.aarch64.json',
+                   'adreno740_d3d11umd_x86.dll','adreno740_d3d12umd_x86.dll',
+                   'vulkan_freedreno_x86.dll','adreno740_ogl_x86.dll','freedreno_icd.x86.json')
+          foreach ($n in $umd) { [IO.File]::WriteAllBytes((Join-Path $pkg $n), @()) }
+          $kitBin = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
+          $inf2cat = Get-ChildItem $kitBin -Recurse -Filter inf2cat.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+          if (-not $inf2cat) { throw 'inf2cat.exe not found' }
+          & $inf2cat.FullName "/driver:$pkg" /os:10_0_ARM64 /verbose
+          if ($LASTEXITCODE -ne 0) { throw 'Inf2Cat failed' }
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=uke-woa-test' `
+            -KeyUsage DigitalSignature -FriendlyName 'uke-woa ephemeral test signer' `
+            -CertStoreLocation 'Cert:\CurrentUser\My' -NotAfter (Get-Date).AddYears(2)
+          $pfxPath = Join-Path $pkg 'uke-woa-test-signer.pfx'
+          Export-PfxCertificate -Cert $cert -FilePath $pfxPath `
+            -Password (ConvertTo-SecureString 'uke-woa-test' -Force -AsPlainText) | Out-Null
+          $signtool = Get-ChildItem $kitBin -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+          foreach ($f in (Get-ChildItem $pkg -File | Where-Object { $_.Extension -in '.sys','.cat' })) {
+            & $signtool.FullName sign /fd SHA256 /f $pfxPath /p 'uke-woa-test' $f.FullName
+            if ($LASTEXITCODE -ne 0) { throw "signtool failed on $($f.Name)" }
+          }
+          Write-Host "GPU package ready"
       - name: Annotate failure
         if: failure()
         run: echo "::error title=GPU KMD build failed::Check the toolchain-layout diagnostics step; the script throws with the exact missing path (WDK headers / armasm64 / VS ARM64 component)."
