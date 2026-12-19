@@ -39,5 +39,20 @@ All items below were installed on the live system without a reboot.
   user-mode DLLs are not publicly available, so D3D falls back to software.
   A black-screen incident was recovered via Safe Mode; do not reinstall the
   display driver without the user's explicit permission.
-- Bluetooth (`ACPI\UKEB0002`): no catalog in the upstream package; firmware
-  `msbtfw12.mbn`/`msnv12.bin` are staged.
+- Bluetooth (`ACPI\UKEB0002`): driver was bound manually (service + device
+  Service value) but caused repeated `0x7E` SYSTEM_THREAD_EXCEPTION_NOT_HANDLED
+  bugchecks (same fault offset `...786fc` at two KASLR bases, uke_bt.sys landed
+  21:15, crashes at 21:30/21:31). The device and service are now DISABLED
+  (`pnputil /disable-device`, `start= disabled`) until the driver is fixed.
+  The upstream package has no catalog; firmware `msbtfw12.mbn`/`msnv12.bin`
+  are staged.
+
+## Bootloop safety (verified 2026-12-19)
+
+- Only `uke_ufs` is boot-start (`Start=0`, SCSI Miniport, Tag 33) -- the
+  working boot-disk driver; it was not touched.
+- `uke_soc_arb` is system-start (`Start=1`, System Bus Extender, Tag 16) and
+  working.
+- All other uke drivers and `Adreno732` are demand-start (`Start=3`);
+  `uke_bt` is disabled (`Start=4`) and its device is disabled.
+- `PendingFileRenameOperations` empty; no pending reboot-required updates.
